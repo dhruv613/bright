@@ -1,0 +1,40 @@
+# Never upload these to Vercel.
+
+# Private references, backups and source media
+backups
+design-references
+video and photos
+Bright-Mobile.png
+/~
+
+# Bundles, database files and credentials
+*.bundle
+*.zip
+*.7z
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.pem
+*.key
+connection.env
+.env
+.env.*
+
+# Local dependencies and build output (Vercel rebuilds these)
+node_modules
+dist
+.venv
+__pycache__
+*.tsbuildinfo
+.pytest_cache
+.pgdata
+.pglogs
+.vercel
+
+# Tests, local-only tools and project notes
+e2e
+backend/tests
+backend/scripts/local_pg.py
+backend/requirements-dev.txt
+*.md

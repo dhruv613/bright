@@ -1,0 +1,63 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "frontend/",
+      "framework": "vite",
+      "installCommand": "echo dependencies are installed by build_unified.mjs",
+      "buildCommand": "node ../scripts/build_unified.mjs",
+      "outputDirectory": "dist",
+      "headers": [
+        {
+          "source": "/(admin|worker)(.*)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "private, no-store"
+            }
+          ]
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "/admin/(.*)",
+          "destination": "/admin/index.html"
+        },
+        {
+          "source": "/admin",
+          "destination": "/admin/index.html"
+        },
+        {
+          "source": "/worker/(.*)",
+          "destination": "/worker/index.html"
+        },
+        {
+          "source": "/worker",
+          "destination": "/worker/index.html"
+        },
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "backend": {
+      "root": "backend/",
+      "entrypoint": "main:app"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
+    }
+  ]
+}
