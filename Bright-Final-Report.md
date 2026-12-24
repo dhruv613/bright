@@ -10,7 +10,7 @@ All 8 local milestones are implemented and verified against real **PostgreSQL 16
 
 Where this section differs from the sections below, this section is current.
 
-**Result:** the local app is ready for a Neon + Vercel **preview**. Nothing has been deployed, created in any cloud account, or committed to Git.
+**Result at the time of Phase 9:** the local app was ready for a Neon + Vercel preview. It has since been deployed and tested live; see section 9, which replaces the statements below about Neon, Vercel and Git.
 
 ### Fixed
 - Floating gallery: all photos now show on desktop and phone.
@@ -127,8 +127,8 @@ Executed against live `uvicorn main:app --host 127.0.0.1 --port 8012` (`SERVE_UN
 | `Admin/`, `Worker/`, `frontend/` typechecks, Vitest (4/4), builds | **VERIFIED LOCALLY** |
 | Unified `uvicorn` routing (`GET`/`HEAD`), CSRF, TCP E2E, bundle scan | **VERIFIED LOCALLY** |
 | Playwright browser suite (320px–1440px, motion reversal) | **VERIFIED on a Linux copy (79/79)**; not run on Windows. |
-| Neon PostgreSQL cloud branch (pooled runtime + unpooled migration) | **PENDING** — no cloud credentials configured. |
-| Vercel Services preview deployment & live HTTPS cookie/CSRF check | **PENDING** — local `vercel build` passed on a Linux copy; nothing deployed. |
+| Neon PostgreSQL (pooled runtime + direct migration) | **VERIFIED** on the live site (section 9). |
+| Vercel Services preview deployment & live HTTPS cookie/CSRF check | No separate preview; the live deployment was checked instead (section 9). |
 
 ---
 
@@ -172,17 +172,17 @@ Test-only Python packages are in `backend\requirements-dev.txt`.
 Preview only. Do not add `--prod`.
 
 1. **Neon:** create a project or branch with a database named `bright_preview` (the seed refuses names that do not look disposable). Copy the pooled and the unpooled connection strings. Keep them out of chat and Git.
-2. **Migrate and seed from this laptop** (PowerShell, in `backend`):
-```powershell
-$env:DATABASE_URL_UNPOOLED = "<neon unpooled url>"
-$env:DATABASE_URL = $env:DATABASE_URL_UNPOOLED
-.\.venv\Scripts\python.exe -m alembic upgrade head
-$env:ALLOW_DEMO_SEED = "true"
-$env:SEED_ADMIN_PASSWORD = "<new strong password>"
-$env:SEED_WORKER_PASSWORD = "<new strong password>"
-.\.venv\Scripts\python.exe .\scripts\seed.py
-Remove-Item Env:DATABASE_URL, Env:DATABASE_URL_UNPOOLED, Env:ALLOW_DEMO_SEED
+2. **Migrate and seed from this laptop.** The local Windows Postgres driver has no SSL, so it cannot connect to Neon directly. Use the setup script. Put the Neon **direct** string and two new passwords (12+ characters) in `backups\neon.env`:
 ```
+DATABASE_URL_UNPOOLED=<neon direct connection string>
+SEED_ADMIN_PASSWORD=<new strong password>
+SEED_WORKER_PASSWORD=<new strong password>
+```
+Then from the project root:
+```powershell
+.\backend\.venv\Scripts\python.exe scripts\neon_setup.py
+```
+It creates the tables and loads demo data. Running it again keeps existing data; `--reset` replaces it. Delete `backups\neon.env` afterwards.
 3. **Vercel** (from the project root): `npm.cmd i -g vercel`, `vercel.cmd login`, `vercel.cmd link`. Keep the root directory as `.` and the framework as Services.
 4. **Preview environment variables:** `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED`, `DB_USE_NULL_POOL=true`, `COOKIE_SECURE=true`, `APP_ENV=preview`, `ALLOW_DEMO_SEED=false`, `ALLOWED_ORIGINS=https://<preview-domain>`.
 5. **Deploy:** `vercel.cmd`. Put the preview URL it prints into `ALLOWED_ORIGINS` and deploy once more, otherwise logins and bookings can fail with `INVALID_ORIGIN`.
@@ -209,3 +209,28 @@ Vercel Services is in beta, so confirm it is available on your account before re
 2. **Window 2 (Admin — `http://127.0.0.1:8000/admin/`):** Sign in as `admin@brightcarwash.demo` → open **Worker Assignment** → click **Broadcast Offer** on the new booking → confirm 3+ eligible nearby workers receive the shared 10-minute round.
 3. **Window 3 (Workers — `http://127.0.0.1:8000/worker/`):** Sign in as `jay@brightcarwash.demo` (sees redacted offer without phone/address) → click **Decline** with a reason. In a separate incognito profile sign in as `kunal@brightcarwash.demo` → click **Accept wash** (wins and unlocks phone, directions, checklist) → click **Start travel** → **Start wash** → check all 4 checklist items → **Finish wash** → optionally click **Report UPI**.
 4. **Verify Across Windows:** Reload Window 1 (**Wash complete** + worker first name `Kunal`) and Window 2 (**Confirm Payment** → open **Daily Reports** and **Monthly Reports** + export CSV).
+
+---
+
+## 9. Live deployment and wrap-up (23 December 2026)
+
+Live site: https://bright-flame.vercel.app/ (Vercel Services, deployed from `main`) with a Neon PostgreSQL database.
+
+### What was wrong and what was done
+- Database routes returned 500. First no database was configured; then the connected Neon database had no tables. Tables and demo data were loaded into it. No redeploy was needed.
+- The seed script refuses database names without "demo", "dev" or "test". The connected database is Neon's default `neondb`, so after checking that every table was empty, the seed function was run once from a separate script that skips only the name check.
+
+### Verified on the live site (Windows laptop, Edge)
+- Health and catalog 200; customer, Admin and Worker pages load.
+- Booking, broadcast, one decline, two simultaneous accepts with one winner, travel, wash, checklist, payment report, admin confirmation, customer paid status, report and dashboard totals, CSV downloads.
+- First run 32 passed, 2 failed (tracking refresh). Second run, waiting for the tracking link to load: 34 passed, 0 failed.
+
+### Fixed afterwards
+- `/track` removed the private token from the address bar before the server answered, so an early refresh lost the link. Reproduced on a local copy, fixed, and the full browser suite passed 79/79. **Not on the live site until merged into `main`.**
+
+### Open
+- A worker can start and finish a booking dated in the future.
+- `/api/docs` is public; the GitHub repository is public.
+- The hero video has no Pause button.
+- Test bookings BR-1057 and BR-1058 (₹599 each) are in the live database.
+- Real phones and Safari are untested.

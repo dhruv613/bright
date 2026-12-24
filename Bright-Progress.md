@@ -1,6 +1,6 @@
 # BRIGHT Door Step Car Wash — Progress Log
 
-Last updated: 2026-12-23 ~11:45 IST (Phase 9 complete locally; preview not deployed)
+Last updated: 2026-12-23 ~14:25 IST (live site working and tested; work pushed for review)
 
 ## Phase 9: Final browser QA and deployment readiness
 
@@ -51,3 +51,18 @@ Not yet tested in a browser: admin broadcast, worker accept/decline/checklist, p
 
 Next step: finish the three-panel browser test, fix the two website findings, then update Bright-Final-Report.md.
 Note: backups\ is not in .gitignore; add it before any git commit.
+
+## Live deployment check - 2026-12-23 ~13:20 IST
+
+https://bright-flame.vercel.app/ is deployed, but /api/health and /api/public/catalog return 500: the backend cannot connect to a database, so booking and sign-in do not work. Customer pages, hero video and Admin/Worker sign-in pages load. The GitHub repository is public; /api/docs is public. Nothing on Vercel or Neon was changed.
+
+## Live site fixed, tested and wrapped up - 2026-12-23 ~14:25 IST
+
+This replaces the 13:20 note above.
+
+- The site failed because its Neon database had no tables. Schema and demo data were loaded; `/api/health` and `/api/public/catalog` answer 200.
+- Booking flow on the live site (Windows, Edge): first run 32 passed, 2 failed; second run 34 passed, 0 failed.
+- The 2 failures came from a real bug: refreshing `/track` right after opening the private link lost it. Fixed in `TrackPage.tsx`; full browser suite on a local database 79/79.
+- Test data left in the live database: BR-1057 and BR-1058 ("TEST Claude QA"), completed and paid.
+- Pushed to branch `wrap-up-2026-12-23` (draft pull request 1). The fix reaches the live site only after a merge into `main`.
+- Full feature list, history and gaps: [work.md](work.md).

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Circle } from 'lucide-react';
@@ -24,26 +24,37 @@ export const TrackPage: React.FC = () => {
   const [reschedSlot, setReschedSlot] = useState(660);
   const [reschedReason, setReschedReason] = useState('');
 
-  // Exchange URL fragment #t=<token> for HttpOnly cookie, then IMMEDIATELY remove fragment.
+  const exchangeStarted = useRef(false);
+
+  // Exchange the #t=<token> fragment for an HttpOnly cookie, then remove the fragment.
+  // It stays in the address bar until the server has answered, so a refresh on a slow
+  // connection tries again instead of losing the link.
   useEffect(() => {
-    const hash = window.location.hash;
-    const match = hash.match(/t=([^&]+)/);
-    if (match && match[1]) {
-      const token = decodeURIComponent(match[1]);
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      publicApi
-        .exchangeTrackingToken(token)
-        .then(() => {
-          setExchangeErr(null);
-          void qc.invalidateQueries({ queryKey: ['track-me'] });
-        })
-        .catch((err) => {
-          setExchangeErr(err instanceof PublicApiError ? err.message : 'Tracking link is invalid.');
-        })
-        .finally(() => setExchanging(false));
-    } else {
+    // Once per page load: a second exchange could leave the cookie and the server out of step.
+    if (exchangeStarted.current) return;
+    exchangeStarted.current = true;
+    const match = window.location.hash.match(/t=([^&]+)/);
+    if (!match) {
       setExchanging(false);
+      return;
     }
+    const dropFragment = () => {
+      if (window.location.hash.includes('t=')) {
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      }
+    };
+    publicApi
+      .exchangeTrackingToken(decodeURIComponent(match[1]))
+      .then(() => {
+        dropFragment();
+        setExchangeErr(null);
+        void qc.invalidateQueries({ queryKey: ['track-me'] });
+      })
+      .catch((err) => {
+        if (err instanceof PublicApiError && err.status === 404) dropFragment();
+        setExchangeErr(err instanceof PublicApiError ? err.message : 'Tracking link is invalid.');
+      })
+      .finally(() => setExchanging(false));
   }, [qc]);
 
   const { data, isLoading, isError } = useQuery({
