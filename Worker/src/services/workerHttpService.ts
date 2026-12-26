@@ -89,7 +89,7 @@ export const workerService = {
   async login(email: string, password: string): Promise<WorkerAuthResponse> {
     const res = await workerRequest<WorkerAuthResponse>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, portal: 'WORKER' }),
     });
     setWorkerCsrf(res.csrfToken);
     return res;

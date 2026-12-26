@@ -37,21 +37,7 @@ export const authService = {
   async login(email: string, password: string): Promise<AuthResponse> {
     const res = await apiRequest<AuthResponse>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-    setCsrfToken(res.csrfToken);
-    return res;
-  },
-  requestEmailOtp(email: string): Promise<{ ok: boolean; email: string; expiresInMinutes: number; message: string }> {
-    return apiRequest('/auth/otp/request', {
-      method: 'POST',
-      body: JSON.stringify({ email, portal: 'ADMIN' }),
-    });
-  },
-  async verifyOtpAndResetPassword(email: string, code: string, newPassword: string): Promise<AuthResponse> {
-    const res = await apiRequest<AuthResponse>('/auth/otp/verify-reset', {
-      method: 'POST',
-      body: JSON.stringify({ email, code, newPassword, portal: 'ADMIN' }),
+      body: JSON.stringify({ email, password, portal: 'ADMIN' }),
     });
     setCsrfToken(res.csrfToken);
     return res;

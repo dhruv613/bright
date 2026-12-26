@@ -24,10 +24,27 @@ def test_login_distinguishes_unknown_email_and_wrong_password():
 
     r_wrong = client.post(
         "/api/auth/login",
-        json={"email": "jay@brightcarwash.demo", "password": "WrongPassword999"},
+        json={"email": "jay@brightcarwash.demo", "password": "WrongPassword999", "portal": "WORKER"},
     )
     assert r_wrong.status_code == 401
     assert r_wrong.json()["detail"]["code"] == "WRONG_PASSWORD"
+
+    # Admin portal errors stay generic without worker registration or OTP wording
+    r_admin_missing = client.post(
+        "/api/auth/login",
+        json={"email": "unknown.admin@brightcarwash.demo", "password": "SomePassword123", "portal": "ADMIN"},
+    )
+    assert r_admin_missing.status_code == 401
+    admin_msg = r_admin_missing.json()["detail"]["message"]
+    assert admin_msg == "Invalid admin email or password."
+    assert "worker" not in admin_msg.lower() and "register" not in admin_msg.lower() and "otp" not in admin_msg.lower()
+
+    r_admin_wrong = client.post(
+        "/api/auth/login",
+        json={"email": ADMIN_EMAIL, "password": "WrongPassword999", "portal": "ADMIN"},
+    )
+    assert r_admin_wrong.status_code == 401
+    assert r_admin_wrong.json()["detail"]["message"] == "Invalid admin email or password."
 
 
 def test_worker_self_registration_pending_approve_and_reject_lifecycle():

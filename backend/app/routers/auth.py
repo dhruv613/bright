@@ -44,6 +44,7 @@ OTP_MAX_ATTEMPTS = 5
 class LoginRequest(BaseModel):
     email: str = Field(..., min_length=3, max_length=160)
     password: str = Field(..., min_length=1, max_length=200)
+    portal: Literal["WORKER", "ADMIN"] | None = None
 
 
 class WorkerRegisterRequest(BaseModel):
@@ -163,24 +164,34 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     account = db.execute(select(StaffAccount).where(StaffAccount.email == email)).scalar_one_or_none()
     if not account:
         db.commit()  # persist rate limit increment
+        msg = (
+            "Invalid admin email or password."
+            if payload.portal == "ADMIN"
+            else "No worker account found with this email address. New worker? Register below."
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={
                 "code": "EMAIL_NOT_FOUND",
-                "message": "No account found with this email address. New worker? Register below.",
+                "message": msg,
             },
         )
     if not verify_password(payload.password, account.password_hash):
         db.commit()  # persist rate limit increment
+        msg = (
+            "Invalid admin email or password."
+            if payload.portal == "ADMIN"
+            else "Incorrect password. Try again or verify your email with an OTP to reset your password."
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={
                 "code": "WRONG_PASSWORD",
-                "message": "Incorrect password. Try again or verify your email with an OTP to reset your password.",
+                "message": msg,
             },
         )
 
-    worker_id = _validate_account_status_for_auth(db, account)
+    worker_id = _validate_account_status_for_auth(db, account, portal=payload.portal)
 
     sess, raw_token = create_staff_session(db, account)
     now = db_now(db)
