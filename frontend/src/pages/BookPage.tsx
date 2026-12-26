@@ -15,6 +15,7 @@ import {
 } from '@/services/api';
 import { BUSINESS_FALLBACK, MEDIA } from '@/config/media';
 import { BrightWordmark } from '@/components/BrightWordmark';
+import { CarModelCombobox } from '@/components/CarModelCombobox';
 
 const makeKey = () => `bk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -321,6 +322,23 @@ export const BookPage: React.FC = () => {
             </div>
 
             <div style={{ padding: '20px 18px' }}>
+              <div style={{ marginBottom: 18 }}>
+                <CarModelCombobox
+                  inputId="step2-car-model"
+                  label="Car Brand & Model (search & select)"
+                  value={vehicleModel}
+                  onChange={setVehicleModel}
+                  preferredCategory={vehicleCategory}
+                  onSelectModel={(opt) => {
+                    setVehicleModel(opt.label);
+                    setVehicleCategory(opt.category);
+                    setSlotMinutes(null);
+                  }}
+                  placeholder="Type Tata Nexon, Swift, Creta, City, BMW X1..."
+                  helperText="Selecting your model auto-selects Hatchback, Sedan, or SUV / MUV pricing."
+                />
+              </div>
+
               <div style={{ fontSize: '0.86rem', fontWeight: 700, marginBottom: 10 }}>Vehicle type</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', border: '1px solid #d4d4d4', marginBottom: 22 }}>
                 {(
@@ -528,15 +546,15 @@ export const BookPage: React.FC = () => {
                   placeholder="+91 98XXXXXXXX"
                 />
               </label>
-              <label>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>Vehicle Model *</div>
-                <input
-                  value={vehicleModel}
-                  onChange={(e) => setVehicleModel(e.target.value)}
-                  style={{ width: '100%', minHeight: 44, padding: '8px 12px', border: '1px solid #ccc' }}
-                  placeholder="e.g., Honda City"
-                />
-              </label>
+              <CarModelCombobox
+                inputId="step4-car-model"
+                label="Vehicle Model *"
+                value={vehicleModel}
+                onChange={setVehicleModel}
+                preferredCategory={vehicleCategory}
+                onSelectModel={(opt) => setVehicleModel(opt.label)}
+                placeholder="Type & select (e.g., Tata Nexon, Honda City, Hyundai Creta)"
+              />
               <label>
                 <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>House / Society & Street Address *</div>
                 <textarea
