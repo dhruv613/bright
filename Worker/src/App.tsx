@@ -27,6 +27,8 @@ const queryClient = new QueryClient({
   },
 });
 
+const ROUTER_BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
+
 export const App: React.FC = () => {
   const [checking, setChecking] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
@@ -79,7 +81,7 @@ export const App: React.FC = () => {
             <CircularProgress />
           </Box>
         ) : (
-          <BrowserRouter basename="/worker">
+          <BrowserRouter basename={ROUTER_BASENAME}>
             <Routes>
               <Route
                 path="/login"

@@ -10,19 +10,27 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const apps = ['frontend', 'Admin', 'Worker'];
+const apps = [
+  ['frontend', {}],
+  ['Admin', { VITE_BASE_PATH: '/admin/' }],
+  ['Worker', { VITE_BASE_PATH: '/worker/' }],
+];
 
-function run(app, command) {
+function run(app, command, extraEnv = {}) {
   console.log(`\n=== ${app}: ${command} ===`);
-  execSync(command, { cwd: join(root, app), stdio: 'inherit' });
+  execSync(command, {
+    cwd: join(root, app),
+    stdio: 'inherit',
+    env: { ...process.env, ...extraEnv },
+  });
 }
 
-for (const app of apps) {
+for (const [app, extraEnv] of apps) {
   // A fresh clone or CI container has no dependencies yet.
   if (!existsSync(join(root, app, 'node_modules', 'vite'))) {
     run(app, 'npm ci --include=dev --no-audit --no-fund');
   }
-  run(app, 'npm run build');
+  run(app, 'npm run build', extraEnv);
 }
 
 for (const [app, folder] of [['Admin', 'admin'], ['Worker', 'worker']]) {

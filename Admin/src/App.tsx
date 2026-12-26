@@ -33,6 +33,8 @@ const queryClient = new QueryClient({
   },
 });
 
+const ROUTER_BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
+
 export const App: React.FC = () => {
   const [authChecking, setAuthChecking] = useState(!API_CONFIG.useMocks);
   const [authenticated, setAuthenticated] = useState(API_CONFIG.useMocks);
@@ -107,7 +109,7 @@ export const App: React.FC = () => {
               <CircularProgress />
             </Box>
           ) : (
-            <BrowserRouter basename="/admin">
+            <BrowserRouter basename={ROUTER_BASENAME}>
               <Routes>
                 <Route
                   path="/login"
