@@ -334,6 +334,7 @@ def seed_database(db: Session, reset_operational: bool = True) -> dict[str, int]
                 shift_start_minutes=s_start,
                 shift_end_minutes=s_end,
                 active=True,
+                approval_status="APPROVED",
                 joined_date=joined,
             )
             db.add(wrk)
@@ -344,6 +345,7 @@ def seed_database(db: Session, reset_operational: bool = True) -> dict[str, int]
             wrk.shift_start_minutes = s_start
             wrk.shift_end_minutes = s_end
             wrk.active = True
+            wrk.approval_status = "APPROVED"
         db.flush()
 
         db.execute(delete(WorkerServiceArea).where(WorkerServiceArea.worker_id == wid))

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+import threading
 
 from app.pg_driver import bootstrap_pg_driver
 
@@ -39,8 +40,60 @@ def build_engine(url: str | None = None, use_null_pool: bool | None = None):
 engine = build_engine()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
+_onboarding_schema_lock = threading.Lock()
+_onboarding_schema_ready = False
+
+_ONBOARDING_DDL = (
+    "ALTER TABLE workers ADD COLUMN IF NOT EXISTS approval_status VARCHAR(24) NOT NULL DEFAULT 'APPROVED';",
+    """
+    DO $$
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint WHERE conname = 'ck_workers_approval_status'
+        ) THEN
+            ALTER TABLE workers
+            ADD CONSTRAINT ck_workers_approval_status
+            CHECK (approval_status IN ('PENDING', 'APPROVED', 'REJECTED'));
+        END IF;
+    END $$;
+    """,
+    "CREATE INDEX IF NOT EXISTS ix_workers_approval_status ON workers (approval_status);",
+    """
+    CREATE TABLE IF NOT EXISTS email_otps (
+        id VARCHAR(64) PRIMARY KEY,
+        account_id VARCHAR(64) NOT NULL REFERENCES staff_accounts(id) ON DELETE CASCADE,
+        email VARCHAR(160) NOT NULL,
+        purpose VARCHAR(32) NOT NULL DEFAULT 'PASSWORD_RESET',
+        code_hash VARCHAR(128) NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        expires_at TIMESTAMPTZ NOT NULL,
+        consumed_at TIMESTAMPTZ NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT ck_email_otps_purpose CHECK (purpose IN ('PASSWORD_RESET'))
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS ix_email_otps_account_id ON email_otps (account_id);",
+    "CREATE INDEX IF NOT EXISTS ix_email_otps_email ON email_otps (email);",
+    "CREATE INDEX IF NOT EXISTS ix_email_otps_expires_at ON email_otps (expires_at);",
+)
+
+
+def ensure_onboarding_schema() -> None:
+    """Idempotently ensure additive worker approval & Email OTP schema exists."""
+    global _onboarding_schema_ready
+    if _onboarding_schema_ready:
+        return
+    with _onboarding_schema_lock:
+        if _onboarding_schema_ready:
+            return
+        with engine.begin() as conn:
+            for stmt in _ONBOARDING_DDL:
+                conn.execute(text(stmt))
+        _onboarding_schema_ready = True
+
 
 def get_db() -> Generator[Session, None, None]:
+    ensure_onboarding_schema()
     db = SessionLocal()
     try:
         yield db

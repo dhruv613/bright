@@ -661,7 +661,9 @@ export const mockService = {
     return clone(updated);
   },
 
-  async saveWorker(input: Omit<Worker, 'id' | 'leaves' | 'joinedDate'> & { id?: string }): Promise<Worker> {
+  async saveWorker(
+    input: Omit<Worker, 'id' | 'leaves' | 'joinedDate'> & { id?: string; email?: string; password?: string },
+  ): Promise<Worker> {
     if (input.id) {
       const idx = workers.findIndex((w) => w.id === input.id);
       if (idx === -1) throw new Error('Worker not found.');
@@ -676,6 +678,20 @@ export const mockService = {
     };
     workers.push(created);
     return clone(created);
+  },
+
+  async approveWorker(workerId: string): Promise<Worker> {
+    const idx = workers.findIndex((w) => w.id === workerId);
+    if (idx === -1) throw new Error('Worker not found.');
+    workers[idx] = { ...workers[idx], active: true, approvalStatus: 'APPROVED' };
+    return clone(workers[idx]);
+  },
+
+  async rejectWorker(workerId: string): Promise<Worker> {
+    const idx = workers.findIndex((w) => w.id === workerId);
+    if (idx === -1) throw new Error('Worker not found.');
+    workers[idx] = { ...workers[idx], active: false, approvalStatus: 'REJECTED' };
+    return clone(workers[idx]);
   },
 
   async toggleWorkerActive(workerId: string): Promise<{ worker: Worker; flaggedBookings: number }> {

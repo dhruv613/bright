@@ -51,6 +51,23 @@ class Settings(BaseSettings):
     track_session_ttl_days: int = int(os.environ.get("TRACK_SESSION_TTL_DAYS", "30"))
     serve_unified_dist: bool = os.environ.get("SERVE_UNIFIED_DIST", "false").lower() == "true"
 
+    # Optional SMTP settings (Gmail App Password or any standard SMTP server) for Email OTP delivery.
+    smtp_host: str = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+    smtp_port: int = int(os.environ.get("SMTP_PORT", "587"))
+    smtp_user: str = os.environ.get("SMTP_USER", "")
+    smtp_pass: str = os.environ.get("SMTP_PASS", "")
+    smtp_from: str = os.environ.get("SMTP_FROM", "")
+    smtp_use_tls: bool = os.environ.get("SMTP_USE_TLS", "true").lower() == "true"
+    otp_ttl_minutes: int = int(os.environ.get("OTP_TTL_MINUTES", "10"))
+
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.smtp_host.strip() and self.smtp_user.strip() and self.smtp_pass.strip())
+
+    @property
+    def effective_smtp_from(self) -> str:
+        return (self.smtp_from or self.smtp_user).strip()
+
     @property
     def allowed_origins_list(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]

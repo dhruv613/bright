@@ -180,12 +180,14 @@ export interface WorkerLeave {
 export interface Worker {
   id: string;
   name: string;
+  email?: string;
   phone: string;
   avatarInitials: string;
   avatarColor: string;
   shiftStartMinutes: number;
   shiftEndMinutes: number;
   active: boolean;
+  approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
   serviceAreas: string[];
   leaves: WorkerLeave[];
   joinedDate: string;

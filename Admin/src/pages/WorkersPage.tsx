@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   Avatar,
   Box,
   Button,
@@ -20,14 +21,19 @@ import {
 } from '@mui/material';
 import {
   IconCalendarOff,
+  IconCheck,
   IconEdit,
   IconPlus,
   IconPower,
   IconTrash,
+  IconUserCheck,
+  IconX,
 } from '@tabler/icons-react';
 import {
   useAddWorkerLeave,
+  useApproveWorker,
   useBookings,
+  useRejectWorker,
   useRemoveWorkerLeave,
   useSaveWorker,
   useServiceAreas,
@@ -59,6 +65,8 @@ export const WorkersPage: React.FC = () => {
   const { data: areas = [] } = useServiceAreas();
 
   const saveWorker = useSaveWorker();
+  const approveWorker = useApproveWorker();
+  const rejectWorker = useRejectWorker();
   const toggleActive = useToggleWorkerActive();
   const addLeave = useAddWorkerLeave();
   const removeLeave = useRemoveWorkerLeave();
@@ -66,6 +74,7 @@ export const WorkersPage: React.FC = () => {
   const [editTarget, setEditTarget] = useState<Partial<Worker> | null>(null);
   const [leaveWorker, setLeaveWorker] = useState<Worker | null>(null);
   const [toggleTarget, setToggleTarget] = useState<Worker | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<Worker | null>(null);
 
   const [leaveStart, setLeaveStart] = useState(DEMO_TODAY_IST);
   const [leaveEnd, setLeaveEnd] = useState(DEMO_TODAY_IST);
@@ -73,6 +82,8 @@ export const WorkersPage: React.FC = () => {
 
   const [formState, setFormState] = useState({
     name: '',
+    email: '',
+    password: '',
     phone: '',
     roleLabel: 'Doorstep Wash Specialist',
     shiftStart: '08:00',
@@ -86,6 +97,8 @@ export const WorkersPage: React.FC = () => {
       setEditTarget(worker);
       setFormState({
         name: worker.name,
+        email: worker.email ?? '',
+        password: '',
         phone: worker.phone,
         roleLabel: worker.roleLabel,
         shiftStart: minutesToInputTime(worker.shiftStartMinutes),
@@ -97,6 +110,8 @@ export const WorkersPage: React.FC = () => {
       setEditTarget({});
       setFormState({
         name: '',
+        email: '',
+        password: '',
         phone: '',
         roleLabel: 'Wash Associate',
         shiftStart: '08:00',
@@ -114,6 +129,8 @@ export const WorkersPage: React.FC = () => {
       {
         id: editTarget?.id,
         name: formState.name.trim(),
+        email: formState.email.trim() || undefined,
+        password: formState.password.trim() || undefined,
         phone: formState.phone.trim(),
         roleLabel: formState.roleLabel.trim(),
         avatarInitials: initials,
@@ -126,6 +143,15 @@ export const WorkersPage: React.FC = () => {
       { onSuccess: () => setEditTarget(null) },
     );
   };
+
+  const pendingWorkers = useMemo(
+    () => workers.filter((w) => w.approvalStatus === 'PENDING'),
+    [workers],
+  );
+  const staffWorkers = useMemo(
+    () => workers.filter((w) => w.approvalStatus !== 'PENDING'),
+    [workers],
+  );
 
   const workerMetrics = useMemo(() => {
     const map = new Map<string, { assigned: number; accepted: number; declined: number; completed: number; collected: number }>();
@@ -161,6 +187,102 @@ export const WorkersPage: React.FC = () => {
         }
       />
 
+      {pendingWorkers.length > 0 && (
+        <AppCard
+          sx={{
+            mb: 3,
+            border: isDark ? '1px solid rgba(255,193,7,0.35)' : '1px solid rgba(255,193,7,0.65)',
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <IconUserCheck size={20} />
+              <Typography variant="h6" fontWeight={700}>
+                Pending Worker Registrations ({pendingWorkers.length})
+              </Typography>
+            </Box>
+            <Chip size="small" color="warning" label="Action Needed" sx={{ fontWeight: 700 }} />
+          </Box>
+          <Alert severity="info" sx={{ mb: 2, borderRadius: 2 }}>
+            New workers who register from the Worker Portal cannot sign in or receive jobs until approved here.
+          </Alert>
+          <Stack spacing={1.5}>
+            {pendingWorkers.map((applicant) => (
+              <Box
+                key={applicant.id}
+                sx={{
+                  p: 2,
+                  borderRadius: '12px',
+                  bgcolor: isDark ? 'rgba(255,255,255,0.03)' : '#FFFDF5',
+                  border: `1px solid ${theme.palette.divider}`,
+                  display: 'flex',
+                  flexDirection: { xs: 'column', sm: 'row' },
+                  justifyContent: 'space-between',
+                  alignItems: { xs: 'flex-start', sm: 'center' },
+                  gap: 2,
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                  <Avatar
+                    sx={{
+                      width: 44,
+                      height: 44,
+                      bgcolor: applicant.avatarColor,
+                      color: applicant.avatarColor === BRAND.gold ? BRAND.black : '#FFFFFF',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {applicant.avatarInitials}
+                  </Avatar>
+                  <Box>
+                    <Typography fontWeight={700}>{applicant.name}</Typography>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      {applicant.email || 'No email'} · {applicant.phone}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      Applied {formatIstDate(applicant.joinedDate)}
+                      {applicant.serviceAreas.length > 0
+                        ? ` · Areas: ${applicant.serviceAreas.join(', ')}`
+                        : ' · No areas selected yet'}
+                    </Typography>
+                  </Box>
+                </Box>
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="success"
+                    startIcon={<IconCheck size={15} />}
+                    disabled={approveWorker.isPending}
+                    onClick={() => approveWorker.mutate(applicant.id)}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<IconEdit size={15} />}
+                    onClick={() => openEditModal(applicant)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="error"
+                    startIcon={<IconX size={15} />}
+                    disabled={rejectWorker.isPending}
+                    onClick={() => setRejectTarget(applicant)}
+                  >
+                    Reject
+                  </Button>
+                </Stack>
+              </Box>
+            ))}
+          </Stack>
+        </AppCard>
+      )}
+
       <Box
         sx={{
           display: 'grid',
@@ -168,8 +290,9 @@ export const WorkersPage: React.FC = () => {
           gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
         }}
       >
-        {workers.map((worker) => {
+        {staffWorkers.map((worker) => {
           const live = getWorkerLiveStatus(worker, bookings, DEMO_TODAY_IST);
+          const isRejected = worker.approvalStatus === 'REJECTED';
           const m = workerMetrics.get(worker.id) ?? { assigned: 0, accepted: 0, declined: 0, completed: 0, collected: 0 };
           return (
             <AppCard key={worker.id} sx={{ opacity: worker.active ? 1 : 0.72 }}>
@@ -193,6 +316,11 @@ export const WorkersPage: React.FC = () => {
                     <Typography variant="caption" color="text.secondary" display="block">
                       {worker.roleLabel} · {worker.phone}
                     </Typography>
+                    {worker.email && (
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {worker.email}
+                      </Typography>
+                    )}
                     <Typography variant="caption" color="text.secondary">
                       Shift: {formatSlotTime(worker.shiftStartMinutes)} – {formatSlotTime(worker.shiftEndMinutes)} IST
                     </Typography>
@@ -200,8 +328,8 @@ export const WorkersPage: React.FC = () => {
                 </Box>
                 <Chip
                   size="small"
-                  label={live.label}
-                  color={live.color === 'default' ? 'default' : live.color}
+                  label={isRejected ? 'Rejected' : live.label}
+                  color={isRejected ? 'error' : live.color === 'default' ? 'default' : live.color}
                   variant={isDark ? 'outlined' : 'filled'}
                   sx={{ fontWeight: 700 }}
                 />
@@ -266,18 +394,32 @@ export const WorkersPage: React.FC = () => {
                 <Button size="small" variant="outlined" startIcon={<IconEdit size={15} />} onClick={() => openEditModal(worker)}>
                   Edit
                 </Button>
-                <Button size="small" variant="outlined" startIcon={<IconCalendarOff size={15} />} onClick={() => setLeaveWorker(worker)}>
-                  Manage Leave
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color={worker.active ? 'error' : 'success'}
-                  startIcon={<IconPower size={15} />}
-                  onClick={() => setToggleTarget(worker)}
-                >
-                  {worker.active ? 'Deactivate' : 'Reactivate'}
-                </Button>
+                {isRejected ? (
+                  <Button
+                    size="small"
+                    variant="contained"
+                    color="success"
+                    startIcon={<IconCheck size={15} />}
+                    onClick={() => approveWorker.mutate(worker.id)}
+                  >
+                    Approve &amp; Activate
+                  </Button>
+                ) : (
+                  <>
+                    <Button size="small" variant="outlined" startIcon={<IconCalendarOff size={15} />} onClick={() => setLeaveWorker(worker)}>
+                      Manage Leave
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color={worker.active ? 'error' : 'success'}
+                      startIcon={<IconPower size={15} />}
+                      onClick={() => setToggleTarget(worker)}
+                    >
+                      {worker.active ? 'Deactivate' : 'Reactivate'}
+                    </Button>
+                  </>
+                )}
               </Stack>
             </AppCard>
           );
@@ -295,6 +437,22 @@ export const WorkersPage: React.FC = () => {
             label="Full Name *"
             value={formState.name}
             onChange={(e) => setFormState((s) => ({ ...s, name: e.target.value }))}
+          />
+          <TextField
+            size="small"
+            type="email"
+            label={editTarget?.id ? 'Login Email' : 'Login Email *'}
+            disabled={Boolean(editTarget?.id)}
+            value={formState.email}
+            onChange={(e) => setFormState((s) => ({ ...s, email: e.target.value }))}
+          />
+          <TextField
+            size="small"
+            type="password"
+            label={editTarget?.id ? 'Reset Password (optional)' : 'Password (min 8 chars) *'}
+            placeholder={editTarget?.id ? 'Leave blank to keep current password' : 'Set initial login password'}
+            value={formState.password}
+            onChange={(e) => setFormState((s) => ({ ...s, password: e.target.value }))}
           />
           <TextField
             size="small"
@@ -352,7 +510,11 @@ labelId="workerspage-select-1"
           <Button variant="outlined" onClick={() => setEditTarget(null)}>Cancel</Button>
           <Button
             variant="contained"
-            disabled={!formState.name.trim() || !formState.phone.trim()}
+            disabled={
+              !formState.name.trim() ||
+              !formState.phone.trim() ||
+              (!editTarget?.id && (!formState.email.trim() || formState.password.trim().length < 8))
+            }
             onClick={handleSaveWorker}
           >
             Save Worker
@@ -413,6 +575,20 @@ labelId="workerspage-select-1"
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Reject Pending Worker Confirm */}
+      <ConfirmDialog
+        open={Boolean(rejectTarget)}
+        title={`Reject ${rejectTarget?.name}'s registration?`}
+        description="The applicant will not be able to sign in or receive wash offers. You can still approve them later from the Workers page if needed."
+        confirmLabel="Reject Application"
+        confirmColor="error"
+        onClose={() => setRejectTarget(null)}
+        onConfirm={() => {
+          if (!rejectTarget) return;
+          rejectWorker.mutate({ workerId: rejectTarget.id }, { onSuccess: () => setRejectTarget(null) });
+        }}
+      />
 
       {/* Deactivate / Reactivate Confirm */}
       <ConfirmDialog

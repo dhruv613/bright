@@ -339,11 +339,41 @@ export const useSaveWorker = () => {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: (input: Omit<Worker, 'id' | 'leaves' | 'joinedDate'> & { id?: string }) =>
-      adminService.saveWorker(input),
+    mutationFn: (
+      input: Omit<Worker, 'id' | 'leaves' | 'joinedDate'> & { id?: string; email?: string; password?: string },
+    ) => adminService.saveWorker(input),
     onSuccess: (w) => {
       void qc.invalidateQueries({ queryKey: QK.workers });
       toast.success(`Worker ${w.name} saved.`);
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+};
+
+export const useApproveWorker = () => {
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (workerId: string) => adminService.approveWorker(workerId),
+    onSuccess: (w) => {
+      void qc.invalidateQueries({ queryKey: QK.workers });
+      void qc.invalidateQueries({ queryKey: QK.notifications });
+      toast.success(`${w.name} approved and activated for dispatch.`);
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+};
+
+export const useRejectWorker = () => {
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: ({ workerId, reason }: { workerId: string; reason?: string }) =>
+      adminService.rejectWorker(workerId, reason),
+    onSuccess: (w) => {
+      void qc.invalidateQueries({ queryKey: QK.workers });
+      void qc.invalidateQueries({ queryKey: QK.notifications });
+      toast.info(`${w.name}'s registration was rejected.`);
     },
     onError: (err: Error) => toast.error(err.message),
   });

@@ -42,6 +42,20 @@ export const authService = {
     setCsrfToken(res.csrfToken);
     return res;
   },
+  requestEmailOtp(email: string): Promise<{ ok: boolean; email: string; expiresInMinutes: number; message: string }> {
+    return apiRequest('/auth/otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ email, portal: 'ADMIN' }),
+    });
+  },
+  async verifyOtpAndResetPassword(email: string, code: string, newPassword: string): Promise<AuthResponse> {
+    const res = await apiRequest<AuthResponse>('/auth/otp/verify-reset', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, newPassword, portal: 'ADMIN' }),
+    });
+    setCsrfToken(res.csrfToken);
+    return res;
+  },
   async me(): Promise<AuthResponse> {
     const res = await apiRequest<AuthResponse>('/auth/me');
     setCsrfToken(res.csrfToken);
@@ -235,6 +249,17 @@ export const httpService = {
       `/admin/workers/${encodeURIComponent(workerId)}/toggle-active`,
       { method: 'POST' },
     );
+  },
+  approveWorker(workerId: string): Promise<Worker> {
+    return apiRequest<Worker>(`/admin/workers/${encodeURIComponent(workerId)}/approve`, {
+      method: 'POST',
+    });
+  },
+  rejectWorker(workerId: string, reason = 'Application rejected by admin'): Promise<Worker> {
+    return apiRequest<Worker>(`/admin/workers/${encodeURIComponent(workerId)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
   },
   addWorkerLeave(
     workerId: string,

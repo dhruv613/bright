@@ -27,6 +27,7 @@ from app.dispatch import (
     release_booking_reservation,
     withdraw_round,
 )
+from app.email_service import send_worker_approved_email
 from app.models import (
     Booking,
     BookingChecklistItem,
@@ -161,6 +162,17 @@ class SaveWorkerRequest(BaseModel):
     shiftEndMinutes: int = Field(default=1080, ge=1, le=1440)
     active: bool = True
     serviceAreas: list[str] = Field(default_factory=list)
+
+
+class ApproveWorkerRequest(BaseModel):
+    shiftStartMinutes: int | None = Field(default=None, ge=0, le=1439)
+    shiftEndMinutes: int | None = Field(default=None, ge=1, le=1440)
+    serviceAreas: list[str] | None = None
+    roleLabel: str | None = Field(default=None, min_length=2, max_length=120)
+
+
+class RejectWorkerRequest(BaseModel):
+    reason: str = Field(default="Application rejected by admin", max_length=240)
 
 
 class LeaveRequest(BaseModel):
@@ -665,6 +677,7 @@ def admin_save_worker(
             shift_start_minutes=payload.shiftStartMinutes,
             shift_end_minutes=payload.shiftEndMinutes,
             active=payload.active,
+            approval_status="APPROVED",
             joined_date=to_ist_date(now),
         )
         db.add(w)
@@ -695,6 +708,11 @@ def admin_toggle_worker_active(
     ).scalar_one_or_none()
     if not w:
         raise HTTPException(status_code=404, detail={"code": "WORKER_NOT_FOUND", "message": "Worker not found."})
+    if w.approval_status == "PENDING":
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "APPROVAL_REQUIRED", "message": "Approve or reject this pending worker registration first."},
+        )
 
     now = db_now(db)
     w.active = not w.active
@@ -755,6 +773,99 @@ def admin_toggle_worker_active(
         select(Worker).options(selectinload(Worker.account), selectinload(Worker.area_links), selectinload(Worker.leaves)).where(Worker.id == w.id)
     ).scalar_one()
     return {"worker": serialize_worker_admin(w_fresh, id_to_name), "flaggedBookings": flagged}
+
+
+@router.post("/workers/{worker_id}/approve")
+def admin_approve_worker(
+    worker_id: str,
+    payload: ApproveWorkerRequest | None = None,
+    admin: StaffAccount = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    w = db.execute(
+        select(Worker)
+        .options(selectinload(Worker.account), selectinload(Worker.area_links), selectinload(Worker.leaves))
+        .where(Worker.id == worker_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if not w:
+        raise HTTPException(status_code=404, detail={"code": "WORKER_NOT_FOUND", "message": "Worker not found."})
+
+    id_to_name, name_to_id = _area_maps(db)
+    if payload:
+        next_start = payload.shiftStartMinutes if payload.shiftStartMinutes is not None else w.shift_start_minutes
+        next_end = payload.shiftEndMinutes if payload.shiftEndMinutes is not None else w.shift_end_minutes
+        if next_end <= next_start:
+            raise HTTPException(status_code=400, detail={"code": "INVALID_SHIFT", "message": "Shift end must be after start."})
+        w.shift_start_minutes = next_start
+        w.shift_end_minutes = next_end
+        if payload.roleLabel:
+            w.role_label = payload.roleLabel.strip()
+        if payload.serviceAreas is not None:
+            db.execute(delete(WorkerServiceArea).where(WorkerServiceArea.worker_id == w.id))
+            for item in payload.serviceAreas:
+                aid = item if item in id_to_name else name_to_id.get(item)
+                if aid:
+                    db.add(WorkerServiceArea(worker_id=w.id, service_area_id=aid))
+
+    w.approval_status = "APPROVED"
+    w.active = True
+    if w.account:
+        w.account.active = True
+
+    add_notification(
+        db,
+        "WORKER",
+        "Welcome to BRIGHT!",
+        f"Your worker account was approved by {admin.name}. You can now receive and accept wash offers.",
+        "WORKER",
+        "success",
+        recipient_worker_id=w.id,
+    )
+    db.commit()
+
+    if w.account and w.account.email:
+        send_worker_approved_email(w.account.email, w.name)
+
+    w_fresh = db.execute(
+        select(Worker)
+        .options(selectinload(Worker.account), selectinload(Worker.area_links), selectinload(Worker.leaves))
+        .where(Worker.id == w.id)
+    ).scalar_one()
+    return serialize_worker_admin(w_fresh, id_to_name)
+
+
+@router.post("/workers/{worker_id}/reject")
+def admin_reject_worker(
+    worker_id: str,
+    payload: RejectWorkerRequest | None = None,
+    admin: StaffAccount = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    w = db.execute(
+        select(Worker)
+        .options(selectinload(Worker.account), selectinload(Worker.area_links), selectinload(Worker.leaves))
+        .where(Worker.id == worker_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if not w:
+        raise HTTPException(status_code=404, detail={"code": "WORKER_NOT_FOUND", "message": "Worker not found."})
+
+    now = db_now(db)
+    w.approval_status = "REJECTED"
+    w.active = False
+    if w.account:
+        w.account.active = False
+    revoke_all_sessions_for_account(db, w.account_id, now_ts=now)
+    db.commit()
+
+    id_to_name, _ = _area_maps(db)
+    w_fresh = db.execute(
+        select(Worker)
+        .options(selectinload(Worker.account), selectinload(Worker.area_links), selectinload(Worker.leaves))
+        .where(Worker.id == w.id)
+    ).scalar_one()
+    return serialize_worker_admin(w_fresh, id_to_name)
 
 
 @router.post("/workers/{worker_id}/leaves", status_code=201)

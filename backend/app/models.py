@@ -56,6 +56,22 @@ class StaffSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
 
+class EmailOtp(Base):
+    __tablename__ = "email_otps"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(64), ForeignKey("staff_accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    purpose: Mapped[str] = mapped_column(String(32), nullable=False, default="PASSWORD_RESET")
+    code_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+
+    __table_args__ = (CheckConstraint("purpose IN ('PASSWORD_RESET')", name="ck_email_otps_purpose"),)
+
+
 class RateLimitEntry(Base):
     __tablename__ = "rate_limit_entries"
 
@@ -163,6 +179,7 @@ class Worker(Base):
     shift_start_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=480)
     shift_end_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=1080)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    approval_status: Mapped[str] = mapped_column(String(24), nullable=False, default="APPROVED", index=True)
     joined_date: Mapped[date] = mapped_column(Date, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
@@ -172,6 +189,10 @@ class Worker(Base):
     )
     leaves: Mapped[list[WorkerLeave]] = relationship(
         "WorkerLeave", back_populates="worker", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        CheckConstraint("approval_status IN ('PENDING', 'APPROVED', 'REJECTED')", name="ck_workers_approval_status"),
     )
 
 

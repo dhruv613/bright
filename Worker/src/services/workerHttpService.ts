@@ -94,6 +94,43 @@ export const workerService = {
     setWorkerCsrf(res.csrfToken);
     return res;
   },
+  async getPublicAreas(): Promise<{ id: string; name: string; zoneLabel: string }[]> {
+    const res = await workerRequest<{ serviceAreas?: { id: string; name: string; zoneLabel: string }[] }>(
+      '/public/catalog',
+    );
+    return res.serviceAreas ?? [];
+  },
+  registerWorker(payload: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    roleLabel?: string;
+    serviceAreaIds: string[];
+  }): Promise<{ ok: boolean; status: string; workerId: string; email: string; message: string }> {
+    return workerRequest('/auth/register-worker', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  requestEmailOtp(email: string): Promise<{ ok: boolean; email: string; expiresInMinutes: number; message: string }> {
+    return workerRequest('/auth/otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ email, portal: 'WORKER' }),
+    });
+  },
+  async verifyOtpAndResetPassword(
+    email: string,
+    code: string,
+    newPassword: string,
+  ): Promise<WorkerAuthResponse> {
+    const res = await workerRequest<WorkerAuthResponse>('/auth/otp/verify-reset', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, newPassword, portal: 'WORKER' }),
+    });
+    setWorkerCsrf(res.csrfToken);
+    return res;
+  },
   async meAuth(): Promise<WorkerAuthResponse> {
     const res = await workerRequest<WorkerAuthResponse>('/auth/me');
     setWorkerCsrf(res.csrfToken);

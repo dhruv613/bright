@@ -34,15 +34,26 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import main as app_main
-from app.db import engine
+from app.db import engine, ensure_onboarding_schema
 from scripts.seed import seed_database
 
 
 @pytest.fixture(autouse=True)
 def reset_test_db():
     """Seed a clean deterministic state in bright_test before every test."""
+    ensure_onboarding_schema()
     with Session(engine) as db:
-        db.execute(text("TRUNCATE TABLE rate_limit_entries, idempotency_keys, staff_sessions RESTART IDENTITY CASCADE;"))
+        db.execute(
+            text(
+                "TRUNCATE TABLE email_otps, rate_limit_entries, idempotency_keys, staff_sessions RESTART IDENTITY CASCADE;"
+            )
+        )
+        db.execute(text("DELETE FROM workers WHERE id NOT IN ('wrk_jay', 'wrk_kunal', 'wrk_ravi', 'wrk_chirag');"))
+        db.execute(
+            text(
+                "DELETE FROM staff_accounts WHERE id NOT IN ('acc_admin', 'acc_wrk_jay', 'acc_wrk_kunal', 'acc_wrk_ravi', 'acc_wrk_chirag');"
+            )
+        )
         db.commit()
         seed_database(db, reset_operational=True)
     yield

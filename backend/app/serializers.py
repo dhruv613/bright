@@ -139,6 +139,7 @@ def serialize_worker_admin(w: Worker, area_id_to_name: dict[str, str] | None = N
         "shiftStartMinutes": w.shift_start_minutes,
         "shiftEndMinutes": w.shift_end_minutes,
         "active": w.active,
+        "approvalStatus": w.approval_status,
         "serviceAreaIds": area_ids,
         "serviceAreas": area_names,
         "leaves": [
