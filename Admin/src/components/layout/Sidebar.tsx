@@ -283,6 +283,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }}
           >
             <Avatar
+              src={adminUser.avatarUrl || undefined}
+              alt={adminUser.name}
               sx={{
                 width: 38,
                 height: 38,

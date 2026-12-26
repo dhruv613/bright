@@ -122,7 +122,15 @@ export const App: React.FC = () => {
                   }
                 />
                 {authenticated ? (
-                  <Route element={<AdminLayout onLogout={handleLogout} currentUser={currentUser} />}>
+                  <Route
+                    element={
+                      <AdminLayout
+                        onLogout={handleLogout}
+                        currentUser={currentUser}
+                        onProfileUpdated={setCurrentUser}
+                      />
+                    }
+                  >
                     <Route index element={<DashboardPage />} />
                     <Route path="bookings" element={<BookingsPage />} />
                     <Route path="calendar" element={<CalendarPage />} />

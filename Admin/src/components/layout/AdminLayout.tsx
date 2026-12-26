@@ -3,7 +3,7 @@ import { Box } from '@mui/material';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { Sidebar, SIDEBAR_COLLAPSED, SIDEBAR_EXPANDED } from './Sidebar';
 import { Header } from './Header';
-import { CurrentAdminContext, toAdminUser } from '@/hooks/useCurrentAdmin';
+import { CurrentAdminContext, toAdminUser, UpdateCurrentAdminContext } from '@/hooks/useCurrentAdmin';
 import { useBookings, useMarkNotificationRead, useNotifications, useWorkers } from '@/hooks/useAdminData';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { getTodayIst } from '@/utils/format';
@@ -12,12 +12,18 @@ import { API_CONFIG, type AuthUser } from '@/services';
 interface AdminLayoutProps {
   onLogout: () => void;
   currentUser?: AuthUser | null;
+  onProfileUpdated?: (user: AuthUser) => void;
 }
 
-export const AdminLayout: React.FC<AdminLayoutProps> = ({ onLogout, currentUser }) => {
+export const AdminLayout: React.FC<AdminLayoutProps> = ({
+  onLogout,
+  currentUser,
+  onProfileUpdated,
+}) => {
   const navigate = useNavigate();
   const todayIst = getTodayIst();
 
+  const [mockUser, setMockUser] = useState<AuthUser | null>(null);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -40,8 +46,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onLogout, currentUser 
 
   const desktopLeftOffset = desktopCollapsed ? SIDEBAR_COLLAPSED + 20 : SIDEBAR_EXPANDED + 20;
 
+  const effectiveAdmin = toAdminUser(currentUser ?? mockUser);
+  const handleProfileUpdated = (updated: AuthUser) => {
+    if (onProfileUpdated) onProfileUpdated(updated);
+    else setMockUser(updated);
+  };
+
   return (
-    <CurrentAdminContext.Provider value={toAdminUser(currentUser)}>
+    <CurrentAdminContext.Provider value={effectiveAdmin}>
+    <UpdateCurrentAdminContext.Provider value={handleProfileUpdated}>
     <Box
       sx={{
         minHeight: '100vh',
@@ -106,6 +119,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ onLogout, currentUser 
         }}
       />
     </Box>
+    </UpdateCurrentAdminContext.Provider>
     </CurrentAdminContext.Provider>
   );
 };

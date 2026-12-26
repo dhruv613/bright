@@ -134,7 +134,11 @@ export const WorkerLayout: React.FC<WorkerLayoutProps> = ({ onLogout }) => {
       <Box sx={{ pt: 2, borderTop: `1px solid ${theme.palette.divider}` }}>
         {!isCollapsed && profile && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1.5, px: 0.5 }}>
-            <Avatar sx={{ width: 34, height: 34, bgcolor: profile.avatarColor, color: theme.palette.getContrastText(profile.avatarColor), fontSize: '0.78rem', fontWeight: 800 }}>
+            <Avatar
+              src={profile.avatarUrl || undefined}
+              alt={profile.name}
+              sx={{ width: 34, height: 34, bgcolor: profile.avatarColor, color: theme.palette.getContrastText(profile.avatarColor), fontSize: '0.78rem', fontWeight: 800 }}
+            >
               {profile.avatarInitials}
             </Avatar>
             <Box sx={{ minWidth: 0 }}>

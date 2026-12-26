@@ -136,6 +136,14 @@ export const workerService = {
     setWorkerCsrf(res.csrfToken);
     return res;
   },
+  async updateProfile(payload: { name?: string; avatarUrl?: string | null }): Promise<WorkerAuthResponse> {
+    const res = await workerRequest<WorkerAuthResponse>('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    setWorkerCsrf(res.csrfToken);
+    return res;
+  },
   async logout(): Promise<void> {
     try {
       await workerRequest('/auth/logout', { method: 'POST' });

@@ -37,6 +37,7 @@ class StaffAccount(Base):
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     avatar_initials: Mapped[str] = mapped_column(String(4), nullable=False, default="BR")
+    avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
     worker: Mapped[Worker | None] = relationship("Worker", back_populates="account", uselist=False)

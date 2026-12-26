@@ -6,6 +6,8 @@ import {
   Card,
   Chip,
   Divider,
+  IconButton,
+  InputAdornment,
   Stack,
   TextField,
   Typography,
@@ -16,6 +18,8 @@ import {
   IconArrowRight,
   IconCheck,
   IconClockHour4,
+  IconEye,
+  IconEyeOff,
   IconKey,
   IconMailCode,
   IconShieldLock,
@@ -69,6 +73,28 @@ export const WorkerLoginPage: React.FC<WorkerLoginPageProps> = ({ onLogin }) => 
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [otpCooldown, setOtpCooldown] = useState(0);
 
+  // Password visibility toggles
+  const [showPassword, setShowPassword] = useState(false);
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
+
+  const passwordAdornment = (visible: boolean, toggle: () => void) => (
+    <InputAdornment position="end">
+      <IconButton
+        edge="end"
+        size="small"
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        onClick={toggle}
+        onMouseDown={(e) => e.preventDefault()}
+        disabled={loading}
+      >
+        {visible ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+      </IconButton>
+    </InputAdornment>
+  );
+
   useEffect(() => {
     if (mode !== 'register' || publicAreas.length > 0) return;
     let active = true;
@@ -101,6 +127,11 @@ export const WorkerLoginPage: React.FC<WorkerLoginPageProps> = ({ onLogin }) => 
 
   const switchMode = (next: AuthMode) => {
     clearFeedback();
+    setShowPassword(false);
+    setShowRegPassword(false);
+    setShowRegConfirmPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmNewPassword(false);
     if (next === 'otp') {
       setOtpSent(false);
       setOtpCode('');
@@ -371,12 +402,15 @@ export const WorkerLoginPage: React.FC<WorkerLoginPageProps> = ({ onLogin }) => 
               <TextField
                 fullWidth
                 required
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 label="Password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={loading}
+                InputProps={{
+                  endAdornment: passwordAdornment(showPassword, () => setShowPassword((v) => !v)),
+                }}
               />
             </Stack>
 
@@ -464,22 +498,28 @@ export const WorkerLoginPage: React.FC<WorkerLoginPageProps> = ({ onLogin }) => 
               <TextField
                 fullWidth
                 required
-                type="password"
+                type={showRegPassword ? 'text' : 'password'}
                 label="Create Password (min 8 chars)"
                 autoComplete="new-password"
                 value={regPassword}
                 onChange={(e) => setRegPassword(e.target.value)}
                 disabled={loading}
+                InputProps={{
+                  endAdornment: passwordAdornment(showRegPassword, () => setShowRegPassword((v) => !v)),
+                }}
               />
               <TextField
                 fullWidth
                 required
-                type="password"
+                type={showRegConfirmPassword ? 'text' : 'password'}
                 label="Confirm Password"
                 autoComplete="new-password"
                 value={regConfirmPassword}
                 onChange={(e) => setRegConfirmPassword(e.target.value)}
                 disabled={loading}
+                InputProps={{
+                  endAdornment: passwordAdornment(showRegConfirmPassword, () => setShowRegConfirmPassword((v) => !v)),
+                }}
               />
 
               {publicAreas.length > 0 && (
@@ -622,22 +662,28 @@ export const WorkerLoginPage: React.FC<WorkerLoginPageProps> = ({ onLogin }) => 
               <TextField
                 fullWidth
                 required
-                type="password"
+                type={showNewPassword ? 'text' : 'password'}
                 label="New Password (min 8 chars)"
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 disabled={loading}
+                InputProps={{
+                  endAdornment: passwordAdornment(showNewPassword, () => setShowNewPassword((v) => !v)),
+                }}
               />
               <TextField
                 fullWidth
                 required
-                type="password"
+                type={showConfirmNewPassword ? 'text' : 'password'}
                 label="Confirm New Password"
                 autoComplete="new-password"
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
                 disabled={loading}
+                InputProps={{
+                  endAdornment: passwordAdornment(showConfirmNewPassword, () => setShowConfirmNewPassword((v) => !v)),
+                }}
               />
             </Stack>
             <Button

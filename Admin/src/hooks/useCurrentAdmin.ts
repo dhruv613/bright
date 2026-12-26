@@ -11,10 +11,15 @@ export const toAdminUser = (user?: AuthUser | null): AdminUser =>
         email: user.email,
         phone: user.phone,
         avatarInitials: user.avatarInitials,
+        avatarUrl: user.avatarUrl ?? null,
       }
     : DEMO_ADMIN_USER;
 
 export const CurrentAdminContext = createContext<AdminUser>(DEMO_ADMIN_USER);
 
+export const UpdateCurrentAdminContext = createContext<(user: AuthUser) => void>(() => {});
+
 /** The signed-in admin; falls back to the demo profile in mock mode. */
 export const useCurrentAdmin = () => useContext(CurrentAdminContext);
+
+export const useUpdateCurrentAdmin = () => useContext(UpdateCurrentAdminContext);

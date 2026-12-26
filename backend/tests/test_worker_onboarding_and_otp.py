@@ -265,3 +265,66 @@ def test_email_otp_unconfigured_and_full_password_reset_flow(monkeypatch):
 
     login_client(fresh, "jay@brightcarwash.demo", new_pw)
     get_settings.cache_clear()
+
+
+def test_admin_and_worker_profile_name_and_avatar_update():
+    # Minimal valid 1x1 PNG image (67 bytes)
+    valid_png = (
+        "data:image/png;base64,"
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    )
+
+    admin = make_client()
+    login_client(admin, ADMIN_EMAIL, ADMIN_PW)
+
+    # 1. Admin updates display name and profile photo
+    r_adm = admin.put("/api/auth/profile", json={"name": "Meet Admin", "avatarUrl": valid_png})
+    assert r_adm.status_code == 200, r_adm.text
+    adm_user = r_adm.json()["user"]
+    assert adm_user["name"] == "Meet Admin"
+    assert adm_user["avatarInitials"] == "MA"
+    assert adm_user["avatarUrl"] == valid_png
+
+    r_adm_me = admin.get("/api/auth/me")
+    assert r_adm_me.status_code == 200
+    assert r_adm_me.json()["user"]["name"] == "Meet Admin"
+    assert r_adm_me.json()["user"]["avatarUrl"] == valid_png
+
+    # 2. Reject unsafe SVG and oversized payloads
+    r_svg = admin.put(
+        "/api/auth/profile",
+        json={"avatarUrl": "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+"},
+    )
+    assert r_svg.status_code == 400
+    assert r_svg.json()["detail"]["code"] == "INVALID_AVATAR"
+
+    import base64
+    oversized_png = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * (310 * 1024)).decode("ascii")
+    r_big = admin.put("/api/auth/profile", json={"avatarUrl": oversized_png})
+    assert r_big.status_code == 400
+    assert r_big.json()["detail"]["code"] == "INVALID_AVATAR"
+
+    # 3. Worker updates display name and profile photo -> reflected in /api/worker/me AND /api/admin/workers
+    worker = make_client()
+    login_client(worker, "jay@brightcarwash.demo", WORKER_PW)
+    r_wrk = worker.put("/api/auth/profile", json={"name": "Jayesh Patel", "avatarUrl": valid_png})
+    assert r_wrk.status_code == 200, r_wrk.text
+    assert r_wrk.json()["user"]["name"] == "Jayesh Patel"
+    assert r_wrk.json()["user"]["avatarInitials"] == "JP"
+    assert r_wrk.json()["user"]["avatarUrl"] == valid_png
+
+    r_wme = worker.get("/api/worker/me")
+    assert r_wme.status_code == 200
+    assert r_wme.json()["name"] == "Jayesh Patel"
+    assert r_wme.json()["avatarUrl"] == valid_png
+
+    workers_list = admin.get("/api/admin/workers").json()
+    jay = next(w for w in workers_list if w["email"] == "jay@brightcarwash.demo")
+    assert jay["name"] == "Jayesh Patel"
+    assert jay["avatarUrl"] == valid_png
+
+    # 4. Clearing avatar resets avatarUrl to None
+    r_clear = worker.put("/api/auth/profile", json={"avatarUrl": ""})
+    assert r_clear.status_code == 200
+    assert r_clear.json()["user"]["avatarUrl"] is None
+    assert worker.get("/api/worker/me").json()["avatarUrl"] is None

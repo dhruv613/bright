@@ -1,6 +1,18 @@
 import React, { useState } from 'react';
-import { Alert, Box, Button, Card, Chip, Stack, TextField, Typography, useTheme } from '@mui/material';
-import { IconArrowRight, IconShieldLock } from '@tabler/icons-react';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  InputAdornment,
+  Stack,
+  TextField,
+  Typography,
+  useTheme,
+} from '@mui/material';
+import { IconArrowRight, IconEye, IconEyeOff, IconShieldLock } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { BrightLogo } from '@/components/common/BrightLogo';
 import { BRAND } from '@/theme/palette';
@@ -16,6 +28,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -123,12 +136,28 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
               <TextField
                 fullWidth
                 required
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 label="Password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={submitting}
+                InputProps={{
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        edge="end"
+                        size="small"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        onClick={() => setShowPassword((v) => !v)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        disabled={submitting}
+                      >
+                        {showPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
               />
             </Stack>
           )}

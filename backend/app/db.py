@@ -75,6 +75,7 @@ _ONBOARDING_DDL = (
     "CREATE INDEX IF NOT EXISTS ix_email_otps_account_id ON email_otps (account_id);",
     "CREATE INDEX IF NOT EXISTS ix_email_otps_email ON email_otps (email);",
     "CREATE INDEX IF NOT EXISTS ix_email_otps_expires_at ON email_otps (expires_at);",
+    "ALTER TABLE staff_accounts ADD COLUMN IF NOT EXISTS avatar_url TEXT NULL;",
 )
 
 

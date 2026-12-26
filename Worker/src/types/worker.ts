@@ -17,6 +17,7 @@ export interface WorkerUser {
   phone: string;
   role: 'ADMIN' | 'WORKER';
   avatarInitials: string;
+  avatarUrl?: string | null;
   workerId: string | null;
 }
 
@@ -145,6 +146,7 @@ export interface WorkerProfile {
   roleLabel: string;
   avatarInitials: string;
   avatarColor: string;
+  avatarUrl?: string | null;
   shiftStartMinutes: number;
   shiftEndMinutes: number;
   shiftLabel: string;

@@ -224,6 +224,8 @@ export const Header: React.FC<HeaderProps> = ({
           }}
         >
           <Avatar
+            src={adminUser.avatarUrl || undefined}
+            alt={adminUser.name}
             sx={{
               width: { xs: 34, sm: 38 },
               height: { xs: 34, sm: 38 },

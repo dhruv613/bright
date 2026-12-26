@@ -23,6 +23,7 @@ export interface AuthUser {
   phone: string;
   role: 'ADMIN' | 'WORKER';
   avatarInitials: string;
+  avatarUrl?: string | null;
   workerId: string | null;
 }
 
@@ -44,6 +45,14 @@ export const authService = {
   },
   async me(): Promise<AuthResponse> {
     const res = await apiRequest<AuthResponse>('/auth/me');
+    setCsrfToken(res.csrfToken);
+    return res;
+  },
+  async updateProfile(payload: { name?: string; avatarUrl?: string | null }): Promise<AuthResponse> {
+    const res = await apiRequest<AuthResponse>('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
     setCsrfToken(res.csrfToken);
     return res;
   },

@@ -77,6 +77,7 @@ export interface EligibilityPreviewWorker {
   name: string;
   avatarInitials: string;
   avatarColor: string;
+  avatarUrl?: string | null;
   shiftStartMinutes: number;
   shiftEndMinutes: number;
   active: boolean;
@@ -184,6 +185,7 @@ export interface Worker {
   phone: string;
   avatarInitials: string;
   avatarColor: string;
+  avatarUrl?: string | null;
   shiftStartMinutes: number;
   shiftEndMinutes: number;
   active: boolean;
@@ -353,4 +355,5 @@ export interface AdminUser {
   email: string;
   phone: string;
   avatarInitials: string;
+  avatarUrl?: string | null;
 }

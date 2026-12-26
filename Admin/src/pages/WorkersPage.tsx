@@ -11,6 +11,8 @@ import {
   DialogTitle,
   Divider,
   FormControl,
+  IconButton,
+  InputAdornment,
   InputLabel,
   MenuItem,
   Select,
@@ -23,6 +25,8 @@ import {
   IconCalendarOff,
   IconCheck,
   IconEdit,
+  IconEye,
+  IconEyeOff,
   IconPlus,
   IconPower,
   IconTrash,
@@ -79,6 +83,7 @@ export const WorkersPage: React.FC = () => {
   const [leaveStart, setLeaveStart] = useState(DEMO_TODAY_IST);
   const [leaveEnd, setLeaveEnd] = useState(DEMO_TODAY_IST);
   const [leaveReason, setLeaveReason] = useState('');
+  const [showWorkerPassword, setShowWorkerPassword] = useState(false);
 
   const [formState, setFormState] = useState({
     name: '',
@@ -93,6 +98,7 @@ export const WorkersPage: React.FC = () => {
   });
 
   const openEditModal = (worker?: Worker) => {
+    setShowWorkerPassword(false);
     if (worker) {
       setEditTarget(worker);
       setFormState({
@@ -224,6 +230,8 @@ export const WorkersPage: React.FC = () => {
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                   <Avatar
+                    src={applicant.avatarUrl || undefined}
+                    alt={applicant.name}
                     sx={{
                       width: 44,
                       height: 44,
@@ -299,6 +307,8 @@ export const WorkersPage: React.FC = () => {
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75 }}>
                   <Avatar
+                    src={worker.avatarUrl || undefined}
+                    alt={worker.name}
                     sx={{
                       width: 52,
                       height: 52,
@@ -448,11 +458,26 @@ export const WorkersPage: React.FC = () => {
           />
           <TextField
             size="small"
-            type="password"
+            type={showWorkerPassword ? 'text' : 'password'}
             label={editTarget?.id ? 'Reset Password (optional)' : 'Password (min 8 chars) *'}
             placeholder={editTarget?.id ? 'Leave blank to keep current password' : 'Set initial login password'}
             value={formState.password}
             onChange={(e) => setFormState((s) => ({ ...s, password: e.target.value }))}
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    edge="end"
+                    size="small"
+                    aria-label={showWorkerPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowWorkerPassword((v) => !v)}
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    {showWorkerPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
           />
           <TextField
             size="small"

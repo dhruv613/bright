@@ -1,6 +1,8 @@
 """Authentication, worker self-registration, Email OTP password reset & session endpoints (/api/auth/*)."""
 from __future__ import annotations
 
+import base64
+import binascii
 from datetime import timedelta
 import hmac
 import re
@@ -37,6 +39,8 @@ from app.time_utils import normalize_phone, to_ist_date
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+AVATAR_DATA_URL_RE = re.compile(r"^data:image/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$")
+MAX_AVATAR_BYTES = 300 * 1024
 AVATAR_COLORS = ("#FFC107", "#00679F", "#0F764D", "#7C3AED", "#B93A22", "#0891B2")
 OTP_MAX_ATTEMPTS = 5
 
@@ -68,6 +72,47 @@ class OtpVerifyResetRequest(BaseModel):
     code: str = Field(..., min_length=4, max_length=12)
     newPassword: str = Field(..., min_length=8, max_length=200)
     portal: Literal["WORKER", "ADMIN"] | None = None
+
+
+class UpdateProfileRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    avatarUrl: str | None = None
+
+
+def _validate_avatar_data_url(raw: str) -> str:
+    match = AVATAR_DATA_URL_RE.match(raw)
+    if not match:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "INVALID_AVATAR", "message": "Upload a valid JPG, PNG, or WebP image under 300 KB."},
+        )
+    mime = "jpeg" if match.group(1) == "jpg" else match.group(1)
+    clean_b64 = re.sub(r"\s+", "", match.group(2))
+    try:
+        decoded = base64.b64decode(clean_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "INVALID_AVATAR", "message": "Upload a valid JPG, PNG, or WebP image under 300 KB."},
+        ) from exc
+
+    if len(decoded) < 1 or len(decoded) > MAX_AVATAR_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "INVALID_AVATAR", "message": "Profile photo must be a JPG, PNG, or WebP under 300 KB."},
+        )
+
+    valid_magic = (
+        (mime == "jpeg" and decoded.startswith(b"\xff\xd8\xff"))
+        or (mime == "png" and decoded.startswith(b"\x89PNG\r\n\x1a\n"))
+        or (mime == "webp" and len(decoded) >= 12 and decoded[:4] == b"RIFF" and decoded[8:12] == b"WEBP")
+    )
+    if not valid_magic:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "INVALID_AVATAR", "message": "Upload a valid JPG, PNG, or WebP image under 300 KB."},
+        )
+    return f"data:image/{mime};base64,{clean_b64}"
 
 
 def _compute_initials(full_name: str) -> str:
@@ -145,6 +190,7 @@ def _auth_response_payload(account: StaffAccount, worker_id: str | None, csrf_to
             "phone": account.phone,
             "role": account.role,
             "avatarInitials": account.avatar_initials,
+            "avatarUrl": account.avatar_url,
             "workerId": worker_id,
         },
         "csrfToken": csrf_token,
@@ -515,6 +561,41 @@ def me(
         worker_id = w.id if w else None
     now = db_now(db)
     return _auth_response_payload(account, worker_id, sess.csrf_token, now)
+
+
+@router.put("/profile")
+def update_profile(
+    payload: UpdateProfileRequest,
+    auth: tuple[StaffSession, StaffAccount] = Depends(get_current_staff_session),
+    db: Session = Depends(get_db),
+):
+    sess, account = auth
+    worker: Worker | None = None
+    if account.role == "WORKER":
+        worker = db.execute(select(Worker).where(Worker.account_id == account.id)).scalar_one_or_none()
+
+    if payload.name is not None:
+        clean_name = payload.name.strip()
+        if len(clean_name) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "INVALID_NAME", "message": "Name must be at least 2 characters."},
+            )
+        account.name = clean_name
+        account.avatar_initials = _compute_initials(clean_name)
+        if worker:
+            worker.name = clean_name
+            worker.avatar_initials = account.avatar_initials
+
+    if "avatarUrl" in payload.model_fields_set:
+        if payload.avatarUrl is None or payload.avatarUrl.strip() == "":
+            account.avatar_url = None
+        else:
+            account.avatar_url = _validate_avatar_data_url(payload.avatarUrl.strip())
+
+    now = db_now(db)
+    db.commit()
+    return _auth_response_payload(account, worker.id if worker else None, sess.csrf_token, now)
 
 
 @router.post("/logout")

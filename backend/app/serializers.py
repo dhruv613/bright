@@ -136,6 +136,7 @@ def serialize_worker_admin(w: Worker, area_id_to_name: dict[str, str] | None = N
         "phone": w.phone,
         "avatarInitials": w.avatar_initials,
         "avatarColor": w.avatar_color,
+        "avatarUrl": w.account.avatar_url if w.account else None,
         "shiftStartMinutes": w.shift_start_minutes,
         "shiftEndMinutes": w.shift_end_minutes,
         "active": w.active,
@@ -156,7 +157,14 @@ def serialize_worker_admin(w: Worker, area_id_to_name: dict[str, str] | None = N
     }
 
 
-def serialize_worker_profile(w: Worker, email: str, area_map: dict[str, str], server_now: datetime) -> dict:
+def serialize_worker_profile(
+    w: Worker,
+    email: str,
+    area_map: dict[str, str],
+    server_now: datetime,
+    avatar_url: str | None = None,
+) -> dict:
+    effective_avatar = avatar_url if avatar_url is not None else (w.account.avatar_url if w.account else None)
     return {
         "id": w.id,
         "name": w.name,
@@ -165,6 +173,7 @@ def serialize_worker_profile(w: Worker, email: str, area_map: dict[str, str], se
         "roleLabel": w.role_label,
         "avatarInitials": w.avatar_initials,
         "avatarColor": w.avatar_color,
+        "avatarUrl": effective_avatar,
         "shiftStartMinutes": w.shift_start_minutes,
         "shiftEndMinutes": w.shift_end_minutes,
         "shiftLabel": f"{format_slot_time(w.shift_start_minutes)} – {format_slot_time(w.shift_end_minutes)}",

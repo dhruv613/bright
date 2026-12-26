@@ -78,6 +78,8 @@ export const ProfilePopover: React.FC<ProfilePopoverProps> = ({
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75, mb: 2.25 }}>
         <Avatar
+          src={adminUser.avatarUrl || undefined}
+          alt={adminUser.name}
           sx={{
             width: 58,
             height: 58,

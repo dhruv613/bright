@@ -107,7 +107,7 @@ def worker_me(
         .where(Worker.id == worker.id)
     ).scalar_one()
     now = db_now(db)
-    return serialize_worker_profile(w, account.email, _area_name_map(db), now)
+    return serialize_worker_profile(w, account.email, _area_name_map(db), now, avatar_url=account.avatar_url)
 
 
 @router.get("/offers")
