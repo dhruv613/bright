@@ -11,7 +11,7 @@ import { RescheduleDialog } from '@/components/bookings/RescheduleDialog';
 import { CancelBookingDialog } from '@/components/bookings/CancelBookingDialog';
 import { ConfirmPaymentDialog } from '@/components/bookings/ConfirmPaymentDialog';
 import { BookingStatusChip } from '@/components/common/StatusChip';
-import { DEMO_TODAY_IST, formatIstDate, formatSlotTime, shiftDateStr } from '@/utils/format';
+import { formatIstDate, formatSlotTime, getTodayIst, shiftDateStr } from '@/utils/format';
 import { BRAND } from '@/theme/palette';
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
@@ -25,7 +25,8 @@ export const CalendarPage: React.FC = () => {
   const { data: workers = [] } = useWorkers();
   const { data: settings } = useSettings();
 
-  const [date, setDate] = useState(DEMO_TODAY_IST);
+  const todayIst = getTodayIst();
+  const [date, setDate] = useState(todayIst);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [assignState, setAssignState] = useState<{ booking: Booking; isReassign: boolean } | null>(null);
   const [rescheduleTarget, setRescheduleTarget] = useState<Booking | null>(null);
@@ -53,8 +54,8 @@ export const CalendarPage: React.FC = () => {
             <IconButton size="small" onClick={() => setDate(shiftDateStr(date, -1))} aria-label="Previous day">
               <IconChevronLeft size={18} />
             </IconButton>
-            <Button variant="outlined" size="small" onClick={() => setDate(DEMO_TODAY_IST)}>
-              {date === DEMO_TODAY_IST ? `Today · ${formatIstDate(date)}` : formatIstDate(date, true)}
+            <Button variant="outlined" size="small" onClick={() => setDate(todayIst)}>
+              {date === todayIst ? `Today · ${formatIstDate(date)}` : formatIstDate(date, true)}
             </Button>
             <IconButton size="small" onClick={() => setDate(shiftDateStr(date, 1))} aria-label="Next day">
               <IconChevronRight size={18} />

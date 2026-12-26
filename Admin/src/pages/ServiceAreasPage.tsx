@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   Chip,
@@ -38,7 +37,7 @@ export const ServiceAreasPage: React.FC = () => {
         : {
             id: `area_${Date.now()}`,
             name: '',
-            zoneLabel: 'Mehsana (Demo)',
+            zoneLabel: 'Mehsana',
             travelBufferMinutes: 20,
             active: true,
             notes: '',
@@ -50,7 +49,7 @@ export const ServiceAreasPage: React.FC = () => {
     <Box>
       <PageHeader
         title="Service Areas"
-        subtitle="Mehsana, Gujarat demo coverage zones and travel buffers"
+        subtitle="Mehsana, Gujarat coverage zones and travel buffers"
         breadcrumb={[{ label: 'Dashboard', to: '/' }, { label: 'Service Areas' }]}
         action={
           <Button variant="contained" startIcon={<IconPlus size={17} />} onClick={() => openModal()}>
@@ -59,12 +58,7 @@ export const ServiceAreasPage: React.FC = () => {
         }
       />
 
-      <Alert severity="info" sx={{ mb: 3, borderRadius: '14px' }}>
-        These are clearly labeled <strong>Mehsana demo service areas</strong> without invented
-        approved PIN codes. Update this list once the owner finalizes exact coverage zones.
-      </Alert>
-
-      <AppCard title={`Mehsana Demo Localities (${areas.length})`} noPadding>
+      <AppCard title={`Mehsana Service Localities (${areas.length})`} noPadding>
         <TableContainer>
           <Table sx={{ minWidth: 680 }}>
             <TableHead>
@@ -118,7 +112,7 @@ export const ServiceAreasPage: React.FC = () => {
 
       <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 700 }}>
-          {editing?.name ? `Edit ${editing.name}` : 'Add Demo Service Area'}
+          {editing?.name ? `Edit ${editing.name}` : 'Add Service Area'}
         </DialogTitle>
         {editing && (
           <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '10px !important' }}>

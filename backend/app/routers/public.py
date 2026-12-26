@@ -24,6 +24,8 @@ from app.dispatch import add_event, add_notification, close_open_round_for_cance
 from app.models import (
     Booking,
     BookingChecklistItem,
+    CustomerAccount,
+    CustomerSession,
     CustomerTrackingGrant,
     RescheduleRequest,
     ServiceArea,
@@ -36,6 +38,7 @@ from app.security import (
     client_ip_key,
     enforce_rate_limit,
     generate_token,
+    get_current_customer_session,
     get_current_tracking_grant,
     lookup_idempotency,
     new_id,
@@ -116,7 +119,7 @@ def public_catalog(db: Session = Depends(get_db)):
             "travelBufferMinutes": settings.travel_buffer_minutes,
             "maxAdvanceDays": settings.max_advance_days,
         },
-        "demoNotice": "Demo rates and coverage areas shown until confirmed by BRIGHT.",
+        "demoNotice": "",
         "serviceAreas": [serialize_service_area(a) for a in areas],
         "vehicleCategories": [serialize_vehicle_category(c) for c in categories],
         "packages": [serialize_wash_package(p) for p in packages],
@@ -145,7 +148,7 @@ def public_availability(
     if not area:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "OUT_OF_AREA", "message": "Selected locality is outside our current demo coverage area."},
+            detail={"code": "OUT_OF_AREA", "message": "Selected locality is outside our current Mehsana coverage area."},
         )
     slots = compute_available_slots(db, bookingDate, pkg, area)
     now = db_now(db)
@@ -165,8 +168,10 @@ def create_public_booking(
     payload: PublicBookingCreateRequest,
     request: Request,
     x_idempotency_key: str | None = Header(default=None),
+    customer_auth: tuple[CustomerSession, CustomerAccount] = Depends(get_current_customer_session),
     db: Session = Depends(get_db),
 ):
+    _, customer = customer_auth
     verify_origin_if_present(request)
     ip = client_ip_key(request)
     enforce_rate_limit(db, f"booking_ip:{ip}", limit=20, window_seconds=300)
@@ -182,7 +187,7 @@ def create_public_booking(
     idem_key = (x_idempotency_key or payload.idempotencyKey or "").strip() or None
     req_hash = canonical_request_hash(payload.model_dump(mode="json"))
     if idem_key:
-        cached = lookup_idempotency(db, "public_booking", "public", idem_key, req_hash)
+        cached = lookup_idempotency(db, "public_booking", customer.id, idem_key, req_hash)
         if cached:
             code, body = cached
             return JSONResponse(status_code=code, content=body)
@@ -197,7 +202,7 @@ def create_public_booking(
     if not area:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "OUT_OF_AREA", "message": "This area is outside our current Mehsana demo coverage."},
+            detail={"code": "OUT_OF_AREA", "message": "Selected locality is outside our current Mehsana coverage area."},
         )
 
     server_price_paise = pkg.price_for_category(payload.vehicleCategory)
@@ -275,6 +280,7 @@ def create_public_booking(
         scheduled_start_utc=start_utc,
         scheduled_end_utc=end_utc,
         buffered_end_utc=buffered_end_utc,
+        customer_account_id=customer.id,
         customer_name=payload.customerName.strip(),
         customer_phone=payload.customerPhone.strip(),
         customer_phone_norm=phone_norm,
@@ -366,7 +372,7 @@ def create_public_booking(
         "accessUncertain": access_uncertain,
         "serverNow": now.isoformat(),
     }
-    store_idempotency(db, "public_booking", "public", idem_key, req_hash, 201, resp_body)
+    store_idempotency(db, "public_booking", customer.id, idem_key, req_hash, 201, resp_body)
     db.commit()
     return JSONResponse(status_code=201, content=resp_body)
 
@@ -436,17 +442,12 @@ def track_me(
     return data
 
 
-@router.post("/api/track/cancel")
-def track_cancel(
-    payload: CustomerCancelRequest,
-    grant: CustomerTrackingGrant = Depends(get_current_tracking_grant),
-    db: Session = Depends(get_db),
-):
-    booking_peek = db.execute(select(Booking.id, Booking.booking_date).where(Booking.id == grant.booking_id)).first()
+def cancel_customer_booking_action(db: Session, booking_id: str, reason: str, actor_name: str = "Customer") -> dict:
+    booking_peek = db.execute(select(Booking.id, Booking.booking_date).where(Booking.id == booking_id)).first()
     if not booking_peek:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Booking not found."})
     acquire_capacity_lock(db, booking_peek.booking_date)
-    booking = db.execute(select(Booking).where(Booking.id == grant.booking_id).with_for_update()).scalar_one()
+    booking = db.execute(select(Booking).where(Booking.id == booking_id).with_for_update()).scalar_one()
 
     if booking.status == "CANCELLED":
         raise HTTPException(status_code=409, detail={"code": "ALREADY_CANCELLED", "message": "Booking is already cancelled."})
@@ -469,14 +470,14 @@ def track_cancel(
     booking.assigned_worker_id = None
     booking.cancelled_at = now
     booking.cancelled_date_ist = to_ist_date(now)
-    booking.cancel_reason = (payload.reason or "").strip()[:240] or "Cancelled by customer"
+    booking.cancel_reason = (reason or "").strip()[:240] or "Cancelled by customer"
     booking.cancelled_by = "CUSTOMER"
 
     add_event(
         db,
         booking.id,
         actor_type="CUSTOMER",
-        actor_name="Customer",
+        actor_name=actor_name,
         action="Cancelled booking",
         prior_state=prior_state,
         new_state="CANCELLED",
@@ -508,13 +509,15 @@ def track_cancel(
     return {"ok": True, "status": "CANCELLED"}
 
 
-@router.post("/api/track/reschedule-request")
-def track_reschedule_request(
-    payload: CustomerRescheduleRequest,
-    grant: CustomerTrackingGrant = Depends(get_current_tracking_grant),
-    db: Session = Depends(get_db),
-):
-    booking = db.execute(select(Booking).where(Booking.id == grant.booking_id).with_for_update()).scalar_one_or_none()
+def reschedule_customer_booking_action(
+    db: Session,
+    booking_id: str,
+    requested_date: date,
+    requested_slot_minutes: int,
+    reason: str,
+    actor_name: str = "Customer",
+) -> dict:
+    booking = db.execute(select(Booking).where(Booking.id == booking_id).with_for_update()).scalar_one_or_none()
     if not booking:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Booking not found."})
     if booking.status not in ("REQUESTED", "OFFERED", "CONFIRMED"):
@@ -527,7 +530,7 @@ def track_reschedule_request(
         )
     settings = get_company_settings(db)
     now = db_now(db)
-    start_utc = ist_date_slot_to_utc(payload.requestedDate, payload.requestedSlotMinutes)
+    start_utc = ist_date_slot_to_utc(requested_date, requested_slot_minutes)
     if start_utc < now + timedelta(minutes=settings.advance_notice_minutes):
         raise HTTPException(status_code=400, detail={"code": "PAST_OR_NOTICE", "message": "Choose a future available slot."})
 
@@ -545,9 +548,9 @@ def track_reschedule_request(
     new_req = RescheduleRequest(
         id=new_id("rsq"),
         booking_id=booking.id,
-        requested_date=payload.requestedDate,
-        requested_slot_minutes=payload.requestedSlotMinutes,
-        reason=(payload.reason or "").strip()[:240],
+        requested_date=requested_date,
+        requested_slot_minutes=requested_slot_minutes,
+        reason=(reason or "").strip()[:240],
         status="PENDING",
         requested_by="CUSTOMER",
     )
@@ -556,9 +559,9 @@ def track_reschedule_request(
         db,
         booking.id,
         actor_type="CUSTOMER",
-        actor_name="Customer",
+        actor_name=actor_name,
         action="Requested new time (original visit unchanged)",
-        detail=f"Requested {payload.requestedDate.isoformat()} slot {payload.requestedSlotMinutes}",
+        detail=f"Requested {requested_date.isoformat()} slot {requested_slot_minutes}",
         tone="info",
         created_at=now,
     )
@@ -567,9 +570,34 @@ def track_reschedule_request(
         recipient_role="ADMIN",
         booking_id=booking.id,
         title=f"Reschedule request · {booking.id}",
-        subtitle=f"Customer asked for {payload.requestedDate.isoformat()} — review required.",
+        subtitle=f"Customer asked for {requested_date.isoformat()} — review required.",
         category="DISPATCH",
         severity="warning",
     )
     db.commit()
     return {"ok": True, "id": new_req.id, "status": "PENDING"}
+
+
+@router.post("/api/track/cancel")
+def track_cancel(
+    payload: CustomerCancelRequest,
+    grant: CustomerTrackingGrant = Depends(get_current_tracking_grant),
+    db: Session = Depends(get_db),
+):
+    return cancel_customer_booking_action(db, grant.booking_id, payload.reason, actor_name="Customer")
+
+
+@router.post("/api/track/reschedule-request")
+def track_reschedule_request(
+    payload: CustomerRescheduleRequest,
+    grant: CustomerTrackingGrant = Depends(get_current_tracking_grant),
+    db: Session = Depends(get_db),
+):
+    return reschedule_customer_booking_action(
+        db,
+        grant.booking_id,
+        payload.requestedDate,
+        payload.requestedSlotMinutes,
+        payload.reason,
+        actor_name="Customer",
+    )

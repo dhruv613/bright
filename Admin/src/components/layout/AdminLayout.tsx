@@ -7,7 +7,7 @@ import { CurrentAdminContext, toAdminUser, UpdateCurrentAdminContext } from '@/h
 import { useBookings, useMarkNotificationRead, useNotifications, useWorkers } from '@/hooks/useAdminData';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { getTodayIst } from '@/utils/format';
-import { API_CONFIG, type AuthUser } from '@/services';
+import type { AuthUser } from '@/services';
 
 interface AdminLayoutProps {
   onLogout: () => void;
@@ -23,7 +23,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const navigate = useNavigate();
   const todayIst = getTodayIst();
 
-  const [mockUser, setMockUser] = useState<AuthUser | null>(null);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -46,10 +45,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
   const desktopLeftOffset = desktopCollapsed ? SIDEBAR_COLLAPSED + 20 : SIDEBAR_EXPANDED + 20;
 
-  const effectiveAdmin = toAdminUser(currentUser ?? mockUser);
+  const effectiveAdmin = toAdminUser(currentUser);
   const handleProfileUpdated = (updated: AuthUser) => {
-    if (onProfileUpdated) onProfileUpdated(updated);
-    else setMockUser(updated);
+    onProfileUpdated?.(updated);
   };
 
   return (
@@ -104,11 +102,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       <ConfirmDialog
         open={logoutDialogOpen}
         title="Sign out of Bright Admin?"
-        description={
-          API_CONFIG.useMocks
-            ? 'This ends your mock session and returns to sign-in.'
-            : 'This revokes your active server session and clears cached booking data on this device.'
-        }
+        description="This revokes your active server session and clears cached booking data on this device."
         confirmLabel="Log out"
         confirmColor="error"
         onClose={() => setLogoutDialogOpen(false)}

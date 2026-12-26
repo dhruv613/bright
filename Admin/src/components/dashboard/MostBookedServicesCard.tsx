@@ -51,7 +51,7 @@ export const MostBookedServicesCard: React.FC<MostBookedServicesCardProps> = ({
   return (
     <AppCard
       title="Most Booked Services"
-      subtitle="Package demand & top Mehsana demo localities"
+      subtitle="Package demand & top Mehsana localities"
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.25 }}>
         {serviceStats.map((svc) => (
@@ -88,7 +88,7 @@ export const MostBookedServicesCard: React.FC<MostBookedServicesCardProps> = ({
 
         <Box sx={{ pt: 1 }}>
           <Typography sx={{ fontSize: '0.74rem', fontWeight: 700, color: 'text.secondary', mb: 1 }}>
-            TOP MEHSANA LOCALITIES (DEMO)
+            TOP MEHSANA LOCALITIES
           </Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.85 }}>
             {topLocalities.map(([area, count]) => (

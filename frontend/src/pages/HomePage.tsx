@@ -9,10 +9,14 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  LogOut,
+  Phone,
+  User,
   X,
 } from 'lucide-react';
 import { BUSINESS_FALLBACK, MEDIA } from '@/config/media';
-import { formatInr, publicApi, type VehicleCategoryKey } from '@/services/api';
+import { useCustomerAuth } from '@/hooks/useCustomerAuth';
+import { formatInr, publicApi, toTelHref, toWhatsappHref, type VehicleCategoryKey } from '@/services/api';
 import { BrightWordmark } from '@/components/BrightWordmark';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -24,11 +28,11 @@ const FAQS = [
   },
   {
     q: 'When and how do I pay?',
-    a: 'You pay after the wash is completed by cash or UPI. There is no advance online payment required in this demo booking flow.',
+    a: 'You pay after the wash is completed by cash or UPI. No advance online payment is required.',
   },
   {
     q: 'Can I cancel or reschedule my booking?',
-    a: 'Yes. From your private tracking link you can cancel before travel starts or request a new date and time. Your original visit stays untouched until dispatch approves the change.',
+    a: 'Yes. From your account or private tracking link you can cancel before travel starts or request a new date and time. Your original visit stays untouched until dispatch approves the change.',
   },
   {
     q: 'What if no specialist is available for my chosen slot?',
@@ -45,6 +49,7 @@ export const HomePage: React.FC = () => {
   const galleryRowRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
+  const { customer, logout } = useCustomerAuth();
 
   const { data: catalog } = useQuery({
     queryKey: ['public-catalog'],
@@ -184,7 +189,7 @@ export const HomePage: React.FC = () => {
     () => {
       if (reducedMotion) return;
       const lines = '.br-mask-inner';
-      const extras = '.br-hero-content .br-eyebrow, .br-hero-cta';
+      const extras = '.br-hero-content .br-eyebrow, .br-hero-cta, .br-hero-call-cta';
       if (!introDone) {
         gsap.set(lines, { yPercent: 105 });
         gsap.set(extras, { autoAlpha: 0 });
@@ -196,7 +201,7 @@ export const HomePage: React.FC = () => {
         { yPercent: 0, duration: 0.9, ease: 'power3.out', stagger: 0.11 },
       );
       gsap.fromTo(
-        '.br-hero-content .br-eyebrow, .br-hero-content .br-hero-cta',
+        '.br-hero-content .br-eyebrow, .br-hero-cta, .br-hero-call-cta',
         { autoAlpha: 0, y: 14 },
         { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power2.out', delay: 0.35, stagger: 0.12 },
       );
@@ -362,6 +367,8 @@ export const HomePage: React.FC = () => {
   };
 
   const businessPhone = catalog?.business.phone ?? BUSINESS_FALLBACK.phone;
+  const telHref = toTelHref(businessPhone);
+  const whatsappHref = toWhatsappHref(catalog?.business.whatsapp ?? businessPhone);
   const heroVideoSrc = isMobile ? MEDIA.heroMobileVideo : MEDIA.heroDesktopVideo;
   const heroPosterSrc = isMobile ? MEDIA.heroMobilePoster : MEDIA.heroDesktopPoster;
 
@@ -440,14 +447,35 @@ export const HomePage: React.FC = () => {
                   FAQs
                 </a>
                 <Link to="/track" onClick={() => setMenuOpen(false)} style={{ fontFamily: 'var(--font-display)', fontSize: '2.1rem', textTransform: 'uppercase' }}>
-                  Track Booking
+                  {customer ? 'My Bookings' : 'Track Booking'}
                 </Link>
+                {customer ? (
+                  <div style={{ marginTop: 8, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.88rem', color: 'rgba(255,255,255,0.9)' }}>
+                      <User size={16} /> {customer.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void logout();
+                        setMenuOpen(false);
+                      }}
+                      style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.35)', color: '#fff', padding: '6px 10px', fontSize: '0.76rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    >
+                      <LogOut size={14} /> Sign out
+                    </button>
+                  </div>
+                ) : (
+                  <Link to="/login" onClick={() => setMenuOpen(false)} style={{ fontFamily: 'var(--font-display)', fontSize: '2.1rem', textTransform: 'uppercase', color: 'var(--bright-gold)' }}>
+                    Sign In
+                  </Link>
+                )}
               </div>
             </div>
 
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.18)', paddingTop: 20, fontSize: '0.84rem', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <a href={BUSINESS_FALLBACK.telHref}>{businessPhone}</a>
-              <a href={BUSINESS_FALLBACK.whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+              <a href={telHref} style={{ fontWeight: 700, color: 'var(--bright-gold)' }}>Call Booking: {businessPhone}</a>
+              <a href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp</a>
               <a href={BUSINESS_FALLBACK.instagramHref} target="_blank" rel="noopener noreferrer">{BUSINESS_FALLBACK.instagram}</a>
               <div style={{ marginTop: 12, display: 'flex', gap: 16, opacity: 0.72, fontSize: '0.78rem' }}>
                 <a href="/admin/">Admin portal</a>
@@ -502,6 +530,16 @@ export const HomePage: React.FC = () => {
             >
               BOOK A WASH
             </button>
+            <a
+              href={telHref}
+              className="br-hero-call-cta"
+              aria-label={`Call Booking ${businessPhone}`}
+            >
+              <span className="br-hero-call-label">
+                <Phone size={12} strokeWidth={2.2} /> CALL BOOKING
+              </span>
+              <span className="br-hero-call-number">{businessPhone}</span>
+            </a>
           </div>
 
         </div>
@@ -549,7 +587,7 @@ export const HomePage: React.FC = () => {
               <div className="br-process-num">01</div>
               <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem' }}>Choose Car & Slot</h3>
               <p style={{ margin: 0, color: 'rgba(255,255,255,0.72)', fontSize: '0.9rem', lineHeight: 1.55 }}>
-                Check your Mehsana demo area, pick Hatchback, Sedan, or SUV/MUV, and choose a live IST time.
+                Check your Mehsana area, pick Hatchback, Sedan, or SUV/MUV, and choose a live IST time.
               </p>
             </div>
             <div className="br-process-step">
@@ -575,7 +613,7 @@ export const HomePage: React.FC = () => {
             loading="lazy"
           />
 
-          <div style={{ marginTop: 32 }}>
+          <div style={{ marginTop: 32, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <button
               type="button"
               className="br-hero-cta"
@@ -584,16 +622,26 @@ export const HomePage: React.FC = () => {
             >
               BOOK NOW
             </button>
+            <a
+              href={telHref}
+              className="br-hero-call-cta"
+              aria-label={`Call Booking ${businessPhone}`}
+            >
+              <span className="br-hero-call-label">
+                <Phone size={12} strokeWidth={2.2} /> CALL BOOKING
+              </span>
+              <span className="br-hero-call-number">{businessPhone}</span>
+            </a>
           </div>
         </div>
       </section>
 
       {/* Services & Live Pricing Strip */}
       <section className="br-services" id="services">
-        <p className="br-section-label">PACKAGES · DEMO RATES</p>
+        <p className="br-section-label">PACKAGES · TRANSPARENT RATES</p>
         <h2 className="br-section-title">CHOOSE YOUR WASH</h2>
         <p style={{ color: '#555', margin: '0 0 8px', maxWidth: 600 }}>
-          Live demo prices loaded from our server. Pay after the wash by cash or UPI.
+          Transparent doorstep wash pricing loaded live. Pay after the wash by cash or UPI.
         </p>
 
         <div className="br-seg" role="radiogroup" aria-label="Select vehicle type">
@@ -652,7 +700,7 @@ export const HomePage: React.FC = () => {
       <section className="br-gallery-section" id="gallery">
         <div className="br-gallery-head">
           <div>
-            <p className="br-section-label">PORTFOLIO · SAMPLE WORK</p>
+            <p className="br-section-label">PORTFOLIO · OUR WORK</p>
             <h2 className="br-section-title" style={{ marginBottom: 0 }}>
               RECENT FINISHES
             </h2>
@@ -666,7 +714,7 @@ export const HomePage: React.FC = () => {
             </button>
           </div>
         </div>
-        <div ref={galleryRowRef} className="br-gallery-row" role="region" aria-label="Sample work gallery" tabIndex={0}>
+        <div ref={galleryRowRef} className="br-gallery-row" role="region" aria-label="Our work gallery" tabIndex={0}>
           {MEDIA.gallery.map((item) => (
             <figure key={item.title} className="br-gallery-card" style={{ margin: 0 }}>
               <img src={item.src} alt={item.alt} loading="lazy" />
@@ -745,9 +793,14 @@ export const HomePage: React.FC = () => {
           <p style={{ color: '#444', margin: '0 0 24px', lineHeight: 1.6 }}>
             Choose a live Mehsana slot and pay only after the wash checklist is complete.
           </p>
-          <button type="button" className="br-btn-dark" onClick={() => navigate('/book')}>
-            Book a Wash
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+            <button type="button" className="br-btn-dark" style={{ minWidth: 240 }} onClick={() => navigate('/book')}>
+              Book a Wash
+            </button>
+            <a href={telHref} className="br-call-btn-light" style={{ minWidth: 240 }}>
+              <Phone size={15} /> Call Booking · {businessPhone}
+            </a>
+          </div>
         </div>
       </section>
 
@@ -757,21 +810,20 @@ export const HomePage: React.FC = () => {
           <div>
             <BrightWordmark color="dark" size="2rem" />
             <p style={{ color: '#555', fontSize: '0.86rem', lineHeight: 1.6, maxWidth: 280, marginTop: 14 }}>
-              BRIGHT Door Step Car Wash · Mehsana, Gujarat. Demo prices and areas shown until owner
-              confirmation.
+              BRIGHT Door Step Car Wash · Mehsana, Gujarat. Professional doorstep foam wash and interior care.
             </p>
           </div>
           <nav className="br-footer-nav" aria-label="Footer navigation">
             <Link to="/book">Book a Wash</Link>
             <a href="#services">Packages</a>
-            <a href="#gallery">Sample Work</a>
-            <Link to="/track">Track Booking</Link>
+            <a href="#gallery">Our Work</a>
+            <Link to="/track">{customer ? 'My Bookings' : 'Track Booking'}</Link>
           </nav>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: '0.9rem' }}>
-            <a href={BUSINESS_FALLBACK.telHref} style={{ fontWeight: 700 }}>
-              {businessPhone}
+            <a href={telHref} style={{ fontWeight: 700 }}>
+              Call Booking: {businessPhone}
             </a>
-            <a href={BUSINESS_FALLBACK.whatsappHref} target="_blank" rel="noopener noreferrer">
+            <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
               WhatsApp Support
             </a>
             <a href={BUSINESS_FALLBACK.instagramHref} target="_blank" rel="noopener noreferrer">
@@ -790,14 +842,23 @@ export const HomePage: React.FC = () => {
 
       {/* Smart Mobile Sticky CTA */}
       <div className={`br-mobile-sticky ${stickyVisible && !menuOpen ? '' : 'is-hidden'}`}>
-        <button
-          type="button"
-          className="br-btn-dark"
-          style={{ width: '100%', minHeight: 50, boxShadow: '0 8px 24px rgba(0,0,0,0.22)' }}
-          onClick={() => navigate('/book')}
-        >
-          Book a Wash
-        </button>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <button
+            type="button"
+            className="br-btn-dark"
+            style={{ width: '100%', minHeight: 50, boxShadow: '0 8px 24px rgba(0,0,0,0.22)' }}
+            onClick={() => navigate('/book')}
+          >
+            Book a Wash
+          </button>
+          <a
+            href={telHref}
+            className="br-call-btn-light"
+            style={{ width: '100%', minHeight: 50, boxShadow: '0 8px 24px rgba(0,0,0,0.16)', fontSize: '0.76rem', padding: '0 10px' }}
+          >
+            <Phone size={15} /> Call Booking
+          </a>
+        </div>
       </div>
     </div>
   );

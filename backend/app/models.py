@@ -97,6 +97,31 @@ class IdempotencyKey(Base):
     __table_args__ = (UniqueConstraint("scope", "actor_key", "idem_key", name="uq_idem_scope_actor_key"),)
 
 
+class CustomerAccount(Base):
+    __tablename__ = "customer_accounts"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str] = mapped_column(String(32), nullable=False)
+    phone_norm: Mapped[str] = mapped_column(String(16), unique=True, nullable=False, index=True)
+    email: Mapped[str | None] = mapped_column(String(160), unique=True, nullable=True, index=True)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+
+
+class CustomerSession(Base):
+    __tablename__ = "customer_sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(64), ForeignKey("customer_accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    csrf_token: Mapped[str] = mapped_column(String(128), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+
+
 class CompanySettings(Base):
     __tablename__ = "company_settings"
 
@@ -104,10 +129,10 @@ class CompanySettings(Base):
     company_name: Mapped[str] = mapped_column(String(120), nullable=False, default="BRIGHT Door Step Car Wash")
     city: Mapped[str] = mapped_column(String(80), nullable=False, default="Mehsana")
     state: Mapped[str] = mapped_column(String(80), nullable=False, default="Gujarat")
-    phone: Mapped[str] = mapped_column(String(40), nullable=False, default="+91 91574 90456")
-    whatsapp: Mapped[str] = mapped_column(String(40), nullable=False, default="+91 91574 90456")
+    phone: Mapped[str] = mapped_column(String(40), nullable=False, default="+91 99247 27716")
+    whatsapp: Mapped[str] = mapped_column(String(40), nullable=False, default="+91 99247 27716")
     instagram: Mapped[str] = mapped_column(String(80), nullable=False, default="@bright_car_07")
-    email: Mapped[str] = mapped_column(String(160), nullable=False, default="operations@brightcarwash.demo")
+    email: Mapped[str] = mapped_column(String(160), nullable=False, default="meet5011@gmail.com")
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
     timezone: Mapped[str] = mapped_column(String(40), nullable=False, default="Asia/Kolkata")
     operating_start_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=480)
@@ -232,6 +257,9 @@ class Booking(Base):
     scheduled_end_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     buffered_end_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
+    customer_account_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("customer_accounts.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     customer_name: Mapped[str] = mapped_column(String(120), nullable=False)
     customer_phone: Mapped[str] = mapped_column(String(32), nullable=False)
     customer_phone_norm: Mapped[str] = mapped_column(String(16), nullable=False, index=True)

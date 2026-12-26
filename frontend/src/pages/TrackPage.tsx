@@ -1,21 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, Circle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Circle, Phone } from 'lucide-react';
 import {
   addDaysIso,
+  customerAuthApi,
   formatInr,
   formatIstDate,
   publicApi,
   PublicApiError,
+  toTelHref,
+  type TrackingView,
 } from '@/services/api';
 import { BUSINESS_FALLBACK } from '@/config/media';
+import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import { BrightWordmark } from '@/components/BrightWordmark';
 
 export const TrackPage: React.FC = () => {
   const qc = useQueryClient();
+  const { customer } = useCustomerAuth();
   const [exchanging, setExchanging] = useState(true);
   const [exchangeErr, setExchangeErr] = useState<string | null>(null);
+  const [selectedRef, setSelectedRef] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [cancelConfirm, setCancelConfirm] = useState(false);
   const [cancelReason, setCancelReason] = useState('Change of plans');
@@ -27,10 +33,7 @@ export const TrackPage: React.FC = () => {
   const exchangeStarted = useRef(false);
 
   // Exchange the #t=<token> fragment for an HttpOnly cookie, then remove the fragment.
-  // It stays in the address bar until the server has answered, so a refresh on a slow
-  // connection tries again instead of losing the link.
   useEffect(() => {
-    // Once per page load: a second exchange could leave the cookie and the server out of step.
     if (exchangeStarted.current) return;
     exchangeStarted.current = true;
     const match = window.location.hash.match(/t=([^&]+)/);
@@ -57,7 +60,7 @@ export const TrackPage: React.FC = () => {
       .finally(() => setExchanging(false));
   }, [qc]);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data: trackData, isLoading: trackLoading } = useQuery({
     queryKey: ['track-me'],
     queryFn: () => publicApi.getTrackMe(),
     enabled: !exchanging && !exchangeErr,
@@ -66,67 +69,156 @@ export const TrackPage: React.FC = () => {
     refetchIntervalInBackground: false,
   });
 
+  const { data: myBookingsData, isLoading: myLoading } = useQuery({
+    queryKey: ['customer-my-bookings'],
+    queryFn: () => customerAuthApi.getMyBookings(),
+    enabled: Boolean(customer),
+    retry: false,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+  });
+
+  const myBookings = myBookingsData?.bookings ?? [];
+
+  // Prefer explicit #t= tracked booking if present, else signed-in customer's selected/latest booking.
+  const usingCustomerList = !trackData && Boolean(customer) && myBookings.length > 0;
+  const activeBooking: TrackingView | null = usingCustomerList
+    ? (myBookings.find((b) => b.reference === selectedRef) ?? myBookings[0] ?? null)
+    : (trackData ?? null);
+
   const handleCancel = async () => {
+    if (!activeBooking) return;
     setActionMsg(null);
     try {
-      await publicApi.cancelBooking(cancelReason);
+      if (usingCustomerList) {
+        await customerAuthApi.cancelMyBooking(activeBooking.reference, cancelReason);
+        void qc.invalidateQueries({ queryKey: ['customer-my-bookings'] });
+      } else {
+        await publicApi.cancelBooking(cancelReason);
+        void qc.invalidateQueries({ queryKey: ['track-me'] });
+      }
       setCancelConfirm(false);
       setActionMsg('Your booking has been cancelled.');
-      void qc.invalidateQueries({ queryKey: ['track-me'] });
     } catch (err) {
       setActionMsg(err instanceof Error ? err.message : 'Unable to cancel booking.');
     }
   };
 
   const handleReschedule = async () => {
+    if (!activeBooking) return;
     setActionMsg(null);
     try {
-      await publicApi.requestReschedule(reschedDate, reschedSlot, reschedReason);
+      if (usingCustomerList) {
+        await customerAuthApi.requestMyReschedule(activeBooking.reference, reschedDate, reschedSlot, reschedReason);
+        void qc.invalidateQueries({ queryKey: ['customer-my-bookings'] });
+      } else {
+        await publicApi.requestReschedule(reschedDate, reschedSlot, reschedReason);
+        void qc.invalidateQueries({ queryKey: ['track-me'] });
+      }
       setReschedOpen(false);
       setActionMsg('Reschedule request sent. Your original time remains booked until approved.');
-      void qc.invalidateQueries({ queryKey: ['track-me'] });
     } catch (err) {
       setActionMsg(err instanceof Error ? err.message : 'Unable to send reschedule request.');
     }
   };
+
+  const loading = exchanging || trackLoading || (Boolean(customer) && myLoading && !trackData);
 
   return (
     <div>
       <header className="br-app-header">
         <Link to="/" className="br-icon-btn" aria-label="Back to home"><ArrowLeft size={20} /></Link>
         <BrightWordmark color="dark" size="1.3rem" />
-        <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Track</span>
+        <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>{customer ? 'My Bookings' : 'Track'}</span>
       </header>
 
       <main className="br-app-shell" style={{ padding: '24px 18px 64px' }}>
-        {exchanging || isLoading ? (
-          <div>Loading your private booking status...</div>
-        ) : exchangeErr || isError || !data ? (
+        {loading ? (
+          <div>Loading your booking status...</div>
+        ) : !activeBooking ? (
           <div style={{ border: '1px solid #e5e5e5', padding: 20 }}>
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', margin: '0 0 8px', textTransform: 'uppercase' }}>
-              PRIVATE TRACKING
+              {customer ? 'NO BOOKINGS YET' : 'PRIVATE TRACKING'}
             </h1>
             <p style={{ color: '#555', fontSize: '0.9rem', lineHeight: 1.6 }}>
               {exchangeErr ??
-                'Open the private tracking link you received after booking. Public reference numbers or phone numbers alone cannot display booking details.'}
+                (customer
+                  ? 'You have not booked a wash from this account yet. Book your first doorstep wash below.'
+                  : 'Sign in to view your bookings, or open the private tracking link you received after booking.')}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
-              <Link to="/book" className="br-btn-dark">Book a New Wash</Link>
-              <a href={BUSINESS_FALLBACK.telHref} style={{ textAlign: 'center', fontSize: '0.86rem', padding: '10px 0' }}>
-                Need help? Call {BUSINESS_FALLBACK.phone}
+              {!customer && (
+                <Link to="/login?redirect=/track" className="br-btn-dark">
+                  Sign In to View My Bookings
+                </Link>
+              )}
+              <Link to="/book" className={customer ? 'br-btn-dark' : 'br-call-btn-light'}>
+                Book a New Wash
+              </Link>
+              <a
+                href={BUSINESS_FALLBACK.telHref}
+                style={{
+                  textAlign: 'center',
+                  fontSize: '0.86rem',
+                  padding: '10px 0',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <Phone size={14} /> Call Booking: {BUSINESS_FALLBACK.phone}
               </a>
             </div>
           </div>
         ) : (
           <div>
+            {usingCustomerList && myBookings.length > 1 && (
+              <div style={{ marginBottom: 18 }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.12em', color: '#666', marginBottom: 8 }}>
+                  YOUR BOOKINGS ({myBookings.length})
+                </div>
+                <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6 }}>
+                  {myBookings.map((b) => {
+                    const isSel = b.reference === activeBooking.reference;
+                    return (
+                      <button
+                        key={b.reference}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRef(b.reference);
+                          setCancelConfirm(false);
+                          setReschedOpen(false);
+                          setActionMsg(null);
+                        }}
+                        style={{
+                          flex: '0 0 auto',
+                          padding: '8px 12px',
+                          border: isSel ? '2px solid #111' : '1px solid #d4d4d4',
+                          background: isSel ? '#111' : '#fff',
+                          color: isSel ? '#fff' : '#111',
+                          fontWeight: 700,
+                          fontSize: '0.78rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {b.reference} · {formatIstDate(b.bookingDate)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.14em', color: '#666' }}>
-              PRIVATE BOOKING STATUS
+              BOOKING STATUS
             </div>
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2.3rem', margin: '6px 0 4px', textTransform: 'uppercase' }}>
-              {data.statusLabel}
+              {activeBooking.statusLabel}
             </h1>
             <div style={{ fontSize: '0.88rem', color: '#555', marginBottom: 18 }}>
-              {data.reference} · {data.serviceName} · {formatInr(data.amountInr)}
+              {activeBooking.reference} · {activeBooking.serviceName} · {formatInr(activeBooking.amountInr)}
             </div>
 
             {actionMsg && (
@@ -136,19 +228,19 @@ export const TrackPage: React.FC = () => {
             )}
 
             <div style={{ border: '1px solid #e5e5e5', padding: 16, marginBottom: 18, fontSize: '0.88rem', lineHeight: 1.6 }}>
-              <div><strong>Date:</strong> {formatIstDate(data.bookingDate)} · {data.timeLabel} IST</div>
-              <div><strong>Area:</strong> {data.locality}</div>
-              <div><strong>Vehicle:</strong> {data.vehicleModel}</div>
-              {data.workerFirstName && (
-                <div><strong>Specialist:</strong> {data.workerFirstName}</div>
+              <div><strong>Date:</strong> {formatIstDate(activeBooking.bookingDate)} · {activeBooking.timeLabel} IST</div>
+              <div><strong>Area:</strong> {activeBooking.locality}</div>
+              <div><strong>Vehicle:</strong> {activeBooking.vehicleModel}</div>
+              {activeBooking.workerFirstName && (
+                <div><strong>Specialist:</strong> {activeBooking.workerFirstName}</div>
               )}
-              <div><strong>Payment:</strong> {data.paymentLabel}</div>
+              <div><strong>Payment:</strong> {activeBooking.paymentLabel}</div>
             </div>
 
-            {data.pendingReschedule && (
+            {activeBooking.pendingReschedule && (
               <div style={{ marginBottom: 18, padding: 14, background: '#fffbeb', border: '1px solid #fcd34d', fontSize: '0.84rem' }}>
-                <strong>Pending reschedule request:</strong> {formatIstDate(data.pendingReschedule.requestedDate)} ·{' '}
-                {data.pendingReschedule.timeLabel} IST. Your original visit stays confirmed until approved.
+                <strong>Pending reschedule request:</strong> {formatIstDate(activeBooking.pendingReschedule.requestedDate)} ·{' '}
+                {activeBooking.pendingReschedule.timeLabel} IST. Your original visit stays confirmed until approved.
               </div>
             )}
 
@@ -157,7 +249,7 @@ export const TrackPage: React.FC = () => {
                 STATUS TIMELINE
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {data.timeline.map((step) => (
+                {activeBooking.timeline.map((step) => (
                   <div key={step.stage} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     {step.done ? <CheckCircle2 size={18} color="#111" /> : <Circle size={18} color="#bbb" />}
                     <span style={{ fontWeight: step.done ? 700 : 400, color: step.done ? '#111' : '#888', fontSize: '0.9rem' }}>
@@ -168,21 +260,21 @@ export const TrackPage: React.FC = () => {
               </div>
             </div>
 
-            {(data.canCancel || data.canReschedule) && (
+            {(activeBooking.canCancel || activeBooking.canReschedule) && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
-                {data.canReschedule && (
+                {activeBooking.canReschedule && (
                   <button
                     type="button"
                     className="br-btn-dark"
                     onClick={() => {
-                      setReschedDate(addDaysIso(data.bookingDate, 1));
+                      setReschedDate(addDaysIso(activeBooking.bookingDate, 1));
                       setReschedOpen(true);
                     }}
                   >
                     Request New Time
                   </button>
                 )}
-                {data.canCancel && (
+                {activeBooking.canCancel && (
                   <button
                     type="button"
                     onClick={() => setCancelConfirm(true)}
@@ -241,7 +333,7 @@ export const TrackPage: React.FC = () => {
             )}
 
             <div style={{ fontSize: '0.84rem', color: '#555', borderTop: '1px solid #e5e5e5', paddingTop: 14 }}>
-              Support: <a href={`tel:${data.support.phone.replace(/\s+/g, '')}`} style={{ fontWeight: 700 }}>{data.support.phone}</a> · {data.support.city}
+              Support: <a href={toTelHref(activeBooking.support.phone)} style={{ fontWeight: 700 }}>{activeBooking.support.phone}</a> · {activeBooking.support.city}
             </div>
           </div>
         )}

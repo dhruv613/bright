@@ -49,10 +49,10 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { AppCard } from '@/components/common/AppCard';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import {
-  DEMO_TODAY_IST,
   formatInr,
   formatIstDate,
   formatSlotTime,
+  getTodayIst,
   inputTimeToMinutes,
   minutesToInputTime,
 } from '@/utils/format';
@@ -80,8 +80,8 @@ export const WorkersPage: React.FC = () => {
   const [toggleTarget, setToggleTarget] = useState<Worker | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Worker | null>(null);
 
-  const [leaveStart, setLeaveStart] = useState(DEMO_TODAY_IST);
-  const [leaveEnd, setLeaveEnd] = useState(DEMO_TODAY_IST);
+  const [leaveStart, setLeaveStart] = useState(() => getTodayIst());
+  const [leaveEnd, setLeaveEnd] = useState(() => getTodayIst());
   const [leaveReason, setLeaveReason] = useState('');
   const [showWorkerPassword, setShowWorkerPassword] = useState(false);
 
@@ -299,7 +299,7 @@ export const WorkersPage: React.FC = () => {
         }}
       >
         {staffWorkers.map((worker) => {
-          const live = getWorkerLiveStatus(worker, bookings, DEMO_TODAY_IST);
+          const live = getWorkerLiveStatus(worker, bookings, getTodayIst());
           const isRejected = worker.approvalStatus === 'REJECTED';
           const m = workerMetrics.get(worker.id) ?? { assigned: 0, accepted: 0, declined: 0, completed: 0, collected: 0 };
           return (

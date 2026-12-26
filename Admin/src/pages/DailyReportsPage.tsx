@@ -27,12 +27,11 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { AppCard } from '@/components/common/AppCard';
 import { StatCard } from '@/components/common/StatCard';
 import { PaymentStatusChip } from '@/components/common/StatusChip';
-import { DEMO_TODAY_IST, formatInr, formatIstDate, getTodayIst, shiftDateStr } from '@/utils/format';
-import { API_CONFIG, adminService } from '@/services';
-import { exportToCsv } from '@/utils/csv';
+import { formatInr, formatIstDate, getTodayIst, shiftDateStr } from '@/utils/format';
+import { adminService } from '@/services';
 
 export const DailyReportsPage: React.FC = () => {
-  const todayIst = API_CONFIG.useMocks ? DEMO_TODAY_IST : getTodayIst();
+  const todayIst = getTodayIst();
   const [date, setDate] = useState(todayIst);
   const { data: report } = useDailyReport(date);
   const { data: workers = [] } = useWorkers();
@@ -42,34 +41,7 @@ export const DailyReportsPage: React.FC = () => {
 
   const handleExport = () => {
     if (!report) return;
-    if (!API_CONFIG.useMocks) {
-      void adminService.downloadDailyCsv(date);
-      return;
-    }
-    exportToCsv(
-      `bright-daily-report-${date}.csv`,
-      ['Metric Type', 'Booking ID', 'Service', 'Completed Date', 'Paid Date', 'Method', 'Amount INR'],
-      [
-        ...report.completedBookings.map((b) => [
-          'Completed Service',
-          b.id,
-          b.serviceName,
-          b.completedDateIst ?? b.bookingDate,
-          b.paidDateIst ?? '',
-          b.paymentMethod ?? '',
-          b.amountInr,
-        ]),
-        ...report.collectionBookings.map((b) => [
-          'Confirmed Collection',
-          b.id,
-          b.serviceName,
-          b.completedDateIst ?? b.bookingDate,
-          b.paidDateIst ?? '',
-          b.paymentMethod ?? '',
-          b.amountInr,
-        ]),
-      ],
-    );
+    void adminService.downloadDailyCsv(date);
   };
 
   return (

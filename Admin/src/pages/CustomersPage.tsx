@@ -55,7 +55,7 @@ export const CustomersPage: React.FC = () => {
     <Box>
       <PageHeader
         title="Customers"
-        subtitle="Synthetic Mehsana demo customer profiles aggregated from booking history"
+        subtitle="Customer profiles aggregated from live booking history"
         breadcrumb={[{ label: 'Dashboard', to: '/' }, { label: 'Customers' }]}
       />
 

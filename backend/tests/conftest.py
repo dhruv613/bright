@@ -45,7 +45,7 @@ def reset_test_db():
     with Session(engine) as db:
         db.execute(
             text(
-                "TRUNCATE TABLE email_otps, rate_limit_entries, idempotency_keys, staff_sessions RESTART IDENTITY CASCADE;"
+                "TRUNCATE TABLE customer_sessions, customer_accounts, email_otps, rate_limit_entries, idempotency_keys, staff_sessions RESTART IDENTITY CASCADE;"
             )
         )
         db.execute(text("DELETE FROM workers WHERE id NOT IN ('wrk_jay', 'wrk_kunal', 'wrk_ravi', 'wrk_chirag');"))
@@ -72,6 +72,28 @@ def make_client() -> TestClient:
 def login_client(client: TestClient, email: str, password: str) -> dict:
     resp = client.post("/api/auth/login", json={"email": email, "password": password})
     assert resp.status_code == 200, f"Login failed for {email}: {resp.status_code} {resp.text}"
+    data = resp.json()
+    client.headers["X-CSRF-Token"] = data["csrfToken"]
+    return data
+
+
+def register_and_login_customer(
+    client: TestClient,
+    phone: str = "+91 98765 43210",
+    email: str | None = "cust@example.com",
+    password: str = "CustPass123!",
+    name: str = "Test Customer",
+) -> dict:
+    resp = client.post(
+        "/api/customer/auth/register",
+        json={"name": name, "phone": phone, "email": email, "password": password},
+    )
+    if resp.status_code == 409:
+        resp = client.post(
+            "/api/customer/auth/login",
+            json={"identifier": phone, "password": password},
+        )
+    assert resp.status_code in (200, 201), f"Customer auth failed: {resp.status_code} {resp.text}"
     data = resp.json()
     client.headers["X-CSRF-Token"] = data["csrfToken"]
     return data

@@ -23,6 +23,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.routers import admin as admin_router
 from app.routers import auth as auth_router
+from app.routers import customer_auth as customer_auth_router
 from app.routers import public as public_router
 from app.routers import worker as worker_router
 
@@ -61,7 +62,7 @@ app.add_middleware(
 async def security_and_cache_headers(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
-    if path.startswith(("/api/admin", "/api/worker", "/api/track", "/api/auth")):
+    if path.startswith(("/api/admin", "/api/worker", "/api/track", "/api/auth", "/api/customer")):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["Pragma"] = "no-cache"
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -81,6 +82,7 @@ def health(db: Session = Depends(get_db)):
 
 
 app.include_router(auth_router.router)
+app.include_router(customer_auth_router.router)
 app.include_router(public_router.router)
 app.include_router(worker_router.router)
 app.include_router(admin_router.router)

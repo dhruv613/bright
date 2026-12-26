@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   Box,
   Button,
   Chip,
@@ -65,7 +64,7 @@ export const WashPackagesPage: React.FC = () => {
     <Box>
       <PageHeader
         title="Wash Packages"
-        subtitle="Editable demo pricing catalogue by vehicle category (INR)"
+        subtitle="Manage wash packages, durations, and vehicle pricing (INR)"
         breadcrumb={[{ label: 'Dashboard', to: '/' }, { label: 'Wash Packages' }]}
         action={
           <Button variant="contained" startIcon={<IconPlus size={17} />} onClick={() => openModal()}>
@@ -73,11 +72,6 @@ export const WashPackagesPage: React.FC = () => {
           </Button>
         }
       />
-
-      <Alert severity="warning" sx={{ mb: 3, borderRadius: '14px' }}>
-        <strong>Demo Prices Notice:</strong> All package amounts and durations below are editable
-        demo values configured for Bright Door Step Car Wash until final owner rate confirmation.
-      </Alert>
 
       <Box
         sx={{

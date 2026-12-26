@@ -39,11 +39,11 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 const LAUNCH_CHECKLIST = [
-  'Confirm final Wash Package prices & inclusions with Bright owner',
-  'Replace Mehsana demo zones with approved coverage list & PINs',
-  'Connect FastAPI backend + Neon PostgreSQL pooled & unpooled URLs',
-  'Enable Argon2id admin/worker login, HttpOnly cookies & CSRF checks',
-  'Verify consent, data retention, and worker access removal policies',
+  'Review active Wash Package prices & inclusions',
+  'Keep Mehsana coverage localities and worker assignments up to date',
+  'Verify FastAPI backend + Neon PostgreSQL connection health',
+  'Keep Argon2id admin/worker sessions and CSRF checks active',
+  'Review consent, data retention, and worker offboarding policies',
 ];
 
 export const CompanySettingsPage: React.FC = () => {
@@ -56,10 +56,10 @@ export const CompanySettingsPage: React.FC = () => {
       companyName: 'BRIGHT Door Step Car Wash',
       city: 'Mehsana',
       state: 'Gujarat',
-      phone: '+91 91574 90456',
-      whatsapp: '+91 91574 90456',
+      phone: '+91 99247 27716',
+      whatsapp: '+91 99247 27716',
       instagram: '@bright_car_07',
-      email: 'operations@brightcarwash.demo',
+      email: 'meet5011@gmail.com',
       operatingStart: '08:00',
       operatingEnd: '18:00',
       slotIncrementMinutes: 30,
@@ -147,7 +147,7 @@ export const CompanySettingsPage: React.FC = () => {
                 <Controller name="instagram" control={control} render={({ field }) => <TextField {...field} fullWidth size="small" label="Instagram" />} />
               </Grid>
               <Grid item xs={12} sm={6}>
-                <Controller name="email" control={control} render={({ field }) => <TextField {...field} fullWidth size="small" label="Support Email (Demo)" />} />
+                <Controller name="email" control={control} render={({ field }) => <TextField {...field} fullWidth size="small" label="Support Email" />} />
               </Grid>
               <Grid item xs={6} sm={3}>
                 <Controller name="operatingStart" control={control} render={({ field }) => <TextField {...field} type="time" fullWidth size="small" label="Opening (IST)" InputLabelProps={{ shrink: true }} />} />

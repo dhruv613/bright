@@ -23,7 +23,7 @@ from app.models import (
 )
 from app.reports import sanitize_csv_cell
 from app.time_utils import IST, ist_date_slot_to_utc, today_ist
-from tests.conftest import login_client, make_client
+from tests.conftest import login_client, make_client, register_and_login_customer
 
 ADMIN_EMAIL = "admin@brightcarwash.demo"
 ADMIN_PW = os.environ["SEED_ADMIN_PASSWORD"]
@@ -34,7 +34,18 @@ def _future_day(offset: int = 2) -> str:
     return (today_ist() + timedelta(days=offset)).isoformat()
 
 
-def _create_sedan_booking(client: TestClient, booking_date: str | None = None, slot: int = 600, idem: str = "idem-1", area_id: str = "area_radhanpur", expected_paise: int = 59900):
+def _create_sedan_booking(
+    client: TestClient,
+    booking_date: str | None = None,
+    slot: int = 600,
+    idem: str = "idem-1",
+    area_id: str = "area_radhanpur",
+    expected_paise: int = 59900,
+    customer_phone: str = "+91 98765 43210",
+    customer_email: str | None = "cust@example.com",
+):
+    if not client.cookies.get("bright_customer_session"):
+        register_and_login_customer(client, phone=customer_phone, email=customer_email)
     bdate = booking_date or _future_day(2)
     return client.post(
         "/api/public/bookings",
@@ -47,7 +58,7 @@ def _create_sedan_booking(client: TestClient, booking_date: str | None = None, s
             "slotMinutes": slot,
             "expectedPricePaise": expected_paise,
             "customerName": "Test Customer",
-            "customerPhone": "+91 98765 43210",
+            "customerPhone": customer_phone,
             "vehicleModel": "Honda City",
             "address": "101 Secret Residency, Radhanpur Road",
             "pinCode": "384002",
@@ -108,7 +119,14 @@ def test_concurrent_last_slot_booking_race():
     # Now exactly 1 slot remains -> race 2 concurrent submissions: 1 wins (201), 1 gets 409 w/ alternatives
     def submit(i: int):
         c = make_client()
-        return _create_sedan_booking(c, booking_date=bdate.isoformat(), slot=600, idem=f"race-{i}")
+        return _create_sedan_booking(
+            c,
+            booking_date=bdate.isoformat(),
+            slot=600,
+            idem=f"race-{i}",
+            customer_phone=f"+91 98765 4321{i}",
+            customer_email=f"race{i}@example.com",
+        )
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         responses = list(pool.map(submit, [1, 2]))

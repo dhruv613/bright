@@ -4,7 +4,7 @@ import { IconMapPin } from '@tabler/icons-react';
 import type { Booking, Worker } from '@/types';
 import { AppCard } from '@/components/common/AppCard';
 import { BookingStatusChip } from '@/components/common/StatusChip';
-import { DEMO_TODAY_IST, formatIstDate, formatSlotTime } from '@/utils/format';
+import { formatIstDate, formatSlotTime, getTodayIst } from '@/utils/format';
 import { BRAND } from '@/theme/palette';
 
 interface UpcomingAppointmentsCardProps {
@@ -21,10 +21,12 @@ export const UpcomingAppointmentsCard: React.FC<UpcomingAppointmentsCardProps> =
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
+  const todayIst = getTodayIst();
+
   const upcoming = bookings
     .filter(
       (b) =>
-        b.bookingDate >= DEMO_TODAY_IST &&
+        b.bookingDate >= todayIst &&
         ['REQUESTED', 'OFFERED', 'CONFIRMED', 'EN_ROUTE'].includes(b.status),
     )
     .sort((a, b) => a.bookingDate.localeCompare(b.bookingDate) || a.slotMinutes - b.slotMinutes)
@@ -74,7 +76,7 @@ export const UpcomingAppointmentsCard: React.FC<UpcomingAppointmentsCardProps> =
                 {formatSlotTime(b.slotMinutes)}
               </Typography>
               <Typography fontSize="0.64rem" fontWeight={600} sx={{ opacity: 0.8 }}>
-                {b.bookingDate === DEMO_TODAY_IST ? 'Today' : formatIstDate(b.bookingDate)}
+                {b.bookingDate === todayIst ? 'Today' : formatIstDate(b.bookingDate)}
               </Typography>
             </Box>
 

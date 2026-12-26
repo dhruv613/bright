@@ -2,6 +2,7 @@ import type {
   Booking,
   BookingStatus,
   CompanySettings,
+  CreateBookingInput,
   CustomerSummary,
   DailyReportData,
   EligibilityPreviewResponse,
@@ -14,7 +15,6 @@ import type {
   Worker,
 } from '@/types';
 import { apiDownloadCsv, apiRequest, setCsrfToken } from './apiClient';
-import type { CreateBookingInput } from './mockStore';
 
 export interface AuthUser {
   id: string;

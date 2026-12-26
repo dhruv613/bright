@@ -21,7 +21,7 @@ import { NotificationsPage } from '@/pages/NotificationsPage';
 import { CompanySettingsPage } from '@/pages/CompanySettingsPage';
 import { AdminProfilePage } from '@/pages/AdminProfilePage';
 import { LoginPage } from '@/pages/LoginPage';
-import { API_CONFIG, authService, setUnauthorizedHandler, type AuthUser } from '@/services';
+import { authService, setUnauthorizedHandler, type AuthUser } from '@/services';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -36,8 +36,8 @@ const queryClient = new QueryClient({
 const ROUTER_BASENAME = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
 
 export const App: React.FC = () => {
-  const [authChecking, setAuthChecking] = useState(!API_CONFIG.useMocks);
-  const [authenticated, setAuthenticated] = useState(API_CONFIG.useMocks);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authenticated, setAuthenticated] = useState(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
 
   const handleLogoutState = useCallback(() => {
@@ -47,8 +47,6 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (API_CONFIG.useMocks) return;
-
     setUnauthorizedHandler(() => {
       handleLogoutState();
     });
@@ -86,9 +84,7 @@ export const App: React.FC = () => {
   }, []);
 
   const handleLogout = useCallback(() => {
-    if (!API_CONFIG.useMocks) {
-      void authService.logout();
-    }
+    void authService.logout();
     handleLogoutState();
   }, [handleLogoutState]);
 

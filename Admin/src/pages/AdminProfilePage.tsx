@@ -29,7 +29,7 @@ import { useThemeMode } from '@/theme/ThemeModeContext';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AppCard } from '@/components/common/AppCard';
 import { useToast } from '@/components/common/ToastProvider';
-import { API_CONFIG, ApiError, authService } from '@/services';
+import { ApiError, authService } from '@/services';
 import { processAvatarFile } from '@/utils/avatarImage';
 import { BRAND } from '@/theme/palette';
 
@@ -45,12 +45,6 @@ export const AdminProfilePage: React.FC = () => {
   const [savingName, setSavingName] = useState(false);
   const [savingPhoto, setSavingPhoto] = useState(false);
 
-  const computeInitials = (fullName: string) => {
-    const parts = fullName.trim().split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    return (fullName.trim().slice(0, 2) || 'AD').toUpperCase();
-  };
-
   const startEditingName = () => {
     setNameDraft(adminUser.name);
     setEditingName(true);
@@ -64,21 +58,6 @@ export const AdminProfilePage: React.FC = () => {
     }
     if (trimmed === adminUser.name) {
       setEditingName(false);
-      return;
-    }
-    if (API_CONFIG.useMocks) {
-      updateCurrentAdmin({
-        id: 'mock_admin',
-        email: adminUser.email,
-        name: trimmed,
-        phone: adminUser.phone,
-        role: 'ADMIN',
-        avatarInitials: computeInitials(trimmed),
-        avatarUrl: adminUser.avatarUrl ?? null,
-        workerId: null,
-      });
-      setEditingName(false);
-      toast.success('Profile name updated.');
       return;
     }
 
@@ -103,21 +82,8 @@ export const AdminProfilePage: React.FC = () => {
     setSavingPhoto(true);
     try {
       const dataUrl = await processAvatarFile(file);
-      if (API_CONFIG.useMocks) {
-        updateCurrentAdmin({
-          id: 'mock_admin',
-          email: adminUser.email,
-          name: adminUser.name,
-          phone: adminUser.phone,
-          role: 'ADMIN',
-          avatarInitials: adminUser.avatarInitials,
-          avatarUrl: dataUrl,
-          workerId: null,
-        });
-      } else {
-        const res = await authService.updateProfile({ avatarUrl: dataUrl });
-        updateCurrentAdmin(res.user);
-      }
+      const res = await authService.updateProfile({ avatarUrl: dataUrl });
+      updateCurrentAdmin(res.user);
       toast.success('Profile photo updated.');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not update profile photo.');
@@ -129,21 +95,8 @@ export const AdminProfilePage: React.FC = () => {
   const handleRemovePhoto = async () => {
     setSavingPhoto(true);
     try {
-      if (API_CONFIG.useMocks) {
-        updateCurrentAdmin({
-          id: 'mock_admin',
-          email: adminUser.email,
-          name: adminUser.name,
-          phone: adminUser.phone,
-          role: 'ADMIN',
-          avatarInitials: adminUser.avatarInitials,
-          avatarUrl: null,
-          workerId: null,
-        });
-      } else {
-        const res = await authService.updateProfile({ avatarUrl: '' });
-        updateCurrentAdmin(res.user);
-      }
+      const res = await authService.updateProfile({ avatarUrl: '' });
+      updateCurrentAdmin(res.user);
       toast.info('Profile photo removed.');
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not remove photo.');

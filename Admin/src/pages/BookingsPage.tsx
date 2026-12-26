@@ -29,7 +29,7 @@ import { ManualBookingDialog } from '@/components/bookings/ManualBookingDialog';
 import { RescheduleDialog } from '@/components/bookings/RescheduleDialog';
 import { CancelBookingDialog } from '@/components/bookings/CancelBookingDialog';
 import { ConfirmPaymentDialog } from '@/components/bookings/ConfirmPaymentDialog';
-import { DEMO_TODAY_IST } from '@/utils/format';
+import { getTodayIst } from '@/utils/format';
 import { exportToCsv } from '@/utils/csv';
 
 export const BookingsPage: React.FC = () => {
@@ -47,7 +47,7 @@ export const BookingsPage: React.FC = () => {
   const [workerFilter, setWorkerFilter] = useState<string>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<string>(
-    searchParams.get('date') === 'today' ? DEMO_TODAY_IST : '',
+    searchParams.get('date') === 'today' ? getTodayIst() : '',
   );
 
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(searchParams.get('focus'));
@@ -89,7 +89,7 @@ export const BookingsPage: React.FC = () => {
 
   const handleExport = () => {
     exportToCsv(
-      `bright-bookings-${DEMO_TODAY_IST}.csv`,
+      `bright-bookings-${getTodayIst()}.csv`,
       ['Booking ID', 'Date', 'Slot Mins', 'Service', 'Category', 'Locality', 'Status', 'Payment Status', 'Method', 'Amount INR'],
       filtered.map((b) => [
         b.id,

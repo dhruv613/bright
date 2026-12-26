@@ -1,5 +1,18 @@
 export type VehicleCategoryKey = 'hatchback' | 'sedan' | 'suv_muv';
 
+export interface CustomerUser {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+}
+
+export interface CustomerAuthResponse {
+  user: CustomerUser;
+  csrfToken: string;
+  serverNow: string;
+}
+
 export interface ServiceArea {
   id: string;
   name: string;
@@ -40,7 +53,7 @@ export interface CatalogResponse {
     currency: string;
     maxAdvanceDays: number;
   };
-  demoNotice: string;
+  demoNotice?: string;
   serviceAreas: ServiceArea[];
   vehicleCategories: VehicleCategory[];
   packages: WashPackage[];
@@ -124,9 +137,14 @@ export interface TrackingView {
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
 let trackCsrf: string | null = null;
+let customerCsrf: string | null = null;
 
 export const setTrackCsrf = (tok: string | null) => {
   trackCsrf = tok;
+};
+
+export const setCustomerCsrf = (tok: string | null) => {
+  customerCsrf = tok;
 };
 
 const readCookie = (name: string): string | null => {
@@ -148,14 +166,19 @@ export class PublicApiError extends Error {
   }
 }
 
-async function req<T>(path: string, options: RequestInit = {}, useTrackCsrf = false): Promise<T> {
+type CsrfMode = 'none' | 'track' | 'customer';
+
+async function req<T>(path: string, options: RequestInit = {}, csrfMode: CsrfMode = 'none'): Promise<T> {
   const method = (options.method ?? 'GET').toUpperCase();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
   };
-  if (useTrackCsrf && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const csrf = trackCsrf ?? readCookie('bright_track_csrf');
+  if (csrfMode !== 'none' && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrf =
+      csrfMode === 'customer'
+        ? (customerCsrf ?? readCookie('bright_customer_csrf'))
+        : (trackCsrf ?? readCookie('bright_track_csrf'));
     if (csrf) headers['X-CSRF-Token'] = csrf;
   }
 
@@ -186,6 +209,64 @@ async function req<T>(path: string, options: RequestInit = {}, useTrackCsrf = fa
   return (await res.json()) as T;
 }
 
+export const customerAuthApi = {
+  async me(): Promise<CustomerAuthResponse> {
+    const res = await req<CustomerAuthResponse>('/customer/auth/me');
+    setCustomerCsrf(res.csrfToken);
+    return res;
+  },
+  async login(identifier: string, password: string): Promise<CustomerAuthResponse> {
+    const res = await req<CustomerAuthResponse>('/customer/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password }),
+    });
+    setCustomerCsrf(res.csrfToken);
+    return res;
+  },
+  async register(payload: {
+    name: string;
+    phone: string;
+    email?: string;
+    password: string;
+  }): Promise<CustomerAuthResponse> {
+    const res = await req<CustomerAuthResponse>('/customer/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setCustomerCsrf(res.csrfToken);
+    return res;
+  },
+  async logout(): Promise<{ ok: boolean }> {
+    try {
+      return await req<{ ok: boolean }>('/customer/auth/logout', { method: 'POST' }, 'customer');
+    } finally {
+      setCustomerCsrf(null);
+    }
+  },
+  async getMyBookings(): Promise<{ bookings: TrackingView[]; csrfToken: string; serverNow: string }> {
+    const res = await req<{ bookings: TrackingView[]; csrfToken: string; serverNow: string }>('/customer/bookings');
+    setCustomerCsrf(res.csrfToken);
+    return res;
+  },
+  cancelMyBooking: (bookingId: string, reason: string) =>
+    req<{ ok: boolean; status: string }>(
+      `/customer/bookings/${encodeURIComponent(bookingId)}/cancel`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+      'customer',
+    ),
+  requestMyReschedule: (
+    bookingId: string,
+    requestedDate: string,
+    requestedSlotMinutes: number,
+    reason: string,
+  ) =>
+    req<{ ok: boolean; id: string; status: string }>(
+      `/customer/bookings/${encodeURIComponent(bookingId)}/reschedule-request`,
+      { method: 'POST', body: JSON.stringify({ requestedDate, requestedSlotMinutes, reason }) },
+      'customer',
+    ),
+};
+
 export const publicApi = {
   getCatalog: () => req<CatalogResponse>('/public/catalog'),
   getAvailability: (bookingDate: string, serviceId: string, serviceAreaId: string) =>
@@ -193,11 +274,15 @@ export const publicApi = {
       `/public/availability?bookingDate=${encodeURIComponent(bookingDate)}&serviceId=${encodeURIComponent(serviceId)}&serviceAreaId=${encodeURIComponent(serviceAreaId)}`,
     ),
   createBooking: (payload: Record<string, unknown>, idempotencyKey: string) =>
-    req<BookingConfirmation>('/public/bookings', {
-      method: 'POST',
-      headers: { 'X-Idempotency-Key': idempotencyKey },
-      body: JSON.stringify(payload),
-    }),
+    req<BookingConfirmation>(
+      '/public/bookings',
+      {
+        method: 'POST',
+        headers: { 'X-Idempotency-Key': idempotencyKey },
+        body: JSON.stringify(payload),
+      },
+      'customer',
+    ),
   exchangeTrackingToken: async (token: string) => {
     const res = await req<{ ok: boolean; reference: string; csrfToken: string }>('/track/exchange', {
       method: 'POST',
@@ -215,14 +300,38 @@ export const publicApi = {
     req<{ ok: boolean; status: string }>(
       '/track/cancel',
       { method: 'POST', body: JSON.stringify({ reason }) },
-      true,
+      'track',
     ),
   requestReschedule: (requestedDate: string, requestedSlotMinutes: number, reason: string) =>
     req<{ ok: boolean; id: string; status: string }>(
       '/track/reschedule-request',
       { method: 'POST', body: JSON.stringify({ requestedDate, requestedSlotMinutes, reason }) },
-      true,
+      'track',
     ),
+};
+
+export const getTodayIst = (): string => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value ?? '2026';
+  const m = parts.find((p) => p.type === 'month')?.value ?? '12';
+  const d = parts.find((p) => p.type === 'day')?.value ?? '26';
+  return `${y}-${m}-${d}`;
+};
+
+export const toTelHref = (phone: string): string => {
+  const cleaned = phone.replace(/[^\d+]/g, '');
+  return `tel:${cleaned.startsWith('+') ? cleaned : `+91${cleaned.slice(-10)}`}`;
+};
+
+export const toWhatsappHref = (phone: string): string => {
+  const digits = phone.replace(/\D/g, '');
+  const full = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${full}`;
 };
 
 export const formatInr = (amount: number): string =>

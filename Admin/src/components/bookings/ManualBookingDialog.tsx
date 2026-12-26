@@ -23,7 +23,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { ServiceArea, VehicleCategoryKey, WashPackage } from '@/types';
-import { DEMO_TODAY_IST, formatInr, formatSlotTime } from '@/utils/format';
+import { formatInr, formatSlotTime, getTodayIst } from '@/utils/format';
 import { useCreateBooking } from '@/hooks/useAdminData';
 
 const schema = z.object({
@@ -80,7 +80,7 @@ export const ManualBookingDialog: React.FC<ManualBookingDialogProps> = ({
       vehicleModel: '',
       vehicleCategory: 'sedan',
       serviceId: activePackages[1]?.id ?? activePackages[0]?.id ?? 'pkg_inside_out',
-      bookingDate: DEMO_TODAY_IST,
+      bookingDate: getTodayIst(),
       slotMinutes: 720,
       locality: activeAreas[0]?.name ?? 'Radhanpur Road',
       address: '',
@@ -117,8 +117,8 @@ export const ManualBookingDialog: React.FC<ManualBookingDialogProps> = ({
       <DialogTitle sx={{ fontWeight: 700, pb: 0.5 }}>Create Manual Booking</DialogTitle>
       <form onSubmit={handleSubmit(onSubmit)}>
         <DialogContent sx={{ pt: 1.5 }}>
-          <Alert severity="warning" sx={{ mb: 2.5, borderRadius: 2.5, fontSize: '0.8rem' }}>
-            Demo prices shown below. New manual bookings enter the <strong>Requested</strong>{' '}
+          <Alert severity="info" sx={{ mb: 2.5, borderRadius: 2.5, fontSize: '0.8rem' }}>
+            New manual bookings enter the <strong>Requested</strong>{' '}
             queue so a dispatcher can broadcast a 10-minute group offer.
           </Alert>
 
@@ -377,7 +377,7 @@ export const ManualBookingDialog: React.FC<ManualBookingDialogProps> = ({
                     {selectedPkg?.name} · {selectedPkg?.durationMinutes} mins
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    Pay after wash via Cash or UPI (Demo pricing snapshot)
+                    Pay after wash via Cash or UPI (Server-verified pricing snapshot)
                   </Typography>
                 </Box>
                 <Typography variant="h5" fontWeight={800}>

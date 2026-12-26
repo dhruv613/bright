@@ -32,7 +32,7 @@ import { AppCard } from '@/components/common/AppCard';
 import { StatCard } from '@/components/common/StatCard';
 import { BookingStatusChip, PaymentStatusChip } from '@/components/common/StatusChip';
 import { ConfirmPaymentDialog } from '@/components/bookings/ConfirmPaymentDialog';
-import { DEMO_TODAY_IST, formatInr, formatIstDate } from '@/utils/format';
+import { formatInr, formatIstDate, getTodayIst } from '@/utils/format';
 import { exportToCsv } from '@/utils/csv';
 
 export const PaymentsPage: React.FC = () => {
@@ -87,7 +87,7 @@ export const PaymentsPage: React.FC = () => {
 
   const handleExport = () => {
     exportToCsv(
-      `bright-payments-${DEMO_TODAY_IST}.csv`,
+      `bright-payments-${getTodayIst()}.csv`,
       ['Booking ID', 'Completed Date', 'Paid Date', 'Service', 'Status', 'Payment Status', 'Method', 'Collector', 'Amount INR'],
       rows.map((b) => [
         b.id,

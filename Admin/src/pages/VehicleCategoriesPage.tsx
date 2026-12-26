@@ -41,7 +41,7 @@ export const VehicleCategoriesPage: React.FC = () => {
     <Box>
       <PageHeader
         title="Vehicle Categories"
-        subtitle="Manage supported body types and view demo package rates per category"
+        subtitle="Manage supported body types and view package rates per category"
         breadcrumb={[{ label: 'Dashboard', to: '/' }, { label: 'Vehicle Categories' }]}
       />
 
@@ -70,7 +70,7 @@ export const VehicleCategoriesPage: React.FC = () => {
             </Typography>
 
             <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'text.secondary', mb: 0.75 }}>
-              DEMO RATES
+              PACKAGE RATES
             </Typography>
             <Box sx={{ borderRadius: '12px', border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : '#E5EAEF'}`, mb: 2, overflow: 'hidden' }}>
               {packages.map((pkg, idx) => (

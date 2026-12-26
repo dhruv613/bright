@@ -1,7 +1,6 @@
-// Live FastAPI integration client (defaults to live HTTP; mock mode only if VITE_USE_MOCKS=true).
+// Live FastAPI integration client.
 
 export const API_CONFIG = {
-  useMocks: import.meta.env.VITE_USE_MOCKS === 'true',
   baseUrl: (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api',
 };
 
