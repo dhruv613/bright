@@ -1,7 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Check, Copy, LocateFixed } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Copy,
+  ExternalLink,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  Trash2,
+} from 'lucide-react';
 import {
   PublicApiError,
   addDaysIso,
@@ -16,6 +26,25 @@ import {
 import { BUSINESS_FALLBACK, MEDIA } from '@/config/media';
 import { BrightWordmark } from '@/components/BrightWordmark';
 import { CarModelCombobox } from '@/components/CarModelCombobox';
+import {
+  buildPinPreviewUrl,
+  getCurrentBrowserPosition,
+  isGeoError,
+  matchServiceArea,
+  parseCoordinatesInput,
+  reverseGeocode,
+  type GeoCoords,
+  type ReverseGeocodeResult,
+} from '@/utils/location';
+
+type GpsTone = 'info' | 'success' | 'warning' | 'error';
+
+const GPS_BANNER_STYLES: Record<GpsTone, React.CSSProperties> = {
+  info: { background: '#f8fafc', border: '1px solid #cbd5e1', color: '#1e293b' },
+  success: { background: '#f0fdf4', border: '1px solid #86efac', color: '#14532d' },
+  warning: { background: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e' },
+  error: { background: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b' },
+};
 
 const makeKey = () => `bk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -49,8 +78,37 @@ export const BookPage: React.FC = () => {
   const [hasParkingPermission, setHasParkingPermission] = useState(true);
   const [hasWater, setHasWater] = useState(true);
   const [hasPower, setHasPower] = useState(true);
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [coords, setCoords] = useState<GeoCoords | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsPhase, setGpsPhase] = useState<'idle' | 'locating' | 'geocoding'>('idle');
+  const [gpsMessage, setGpsMessage] = useState<{ tone: GpsTone; text: string } | null>(null);
+  const [detectedGeo, setDetectedGeo] = useState<ReverseGeocodeResult | null>(null);
+  const [addressAutoFilled, setAddressAutoFilled] = useState(false);
+  const [pinAutoFilled, setPinAutoFilled] = useState(false);
+  const [landmarkAutoFilled, setLandmarkAutoFilled] = useState(false);
+  const [manualPinOpen, setManualPinOpen] = useState(false);
+  const [manualPinInput, setManualPinInput] = useState('');
+  const [manualPinError, setManualPinError] = useState<string | null>(null);
+
+  const geoAbortRef = useRef<AbortController | null>(null);
+  const addressStateRef = useRef({
+    address,
+    pinCode,
+    landmark,
+    addressAutoFilled,
+    pinAutoFilled,
+    landmarkAutoFilled,
+  });
+  addressStateRef.current = {
+    address,
+    pinCode,
+    landmark,
+    addressAutoFilled,
+    pinAutoFilled,
+    landmarkAutoFilled,
+  };
+
+  useEffect(() => () => geoAbortRef.current?.abort(), []);
 
   const [idempotencyKey, setIdempotencyKey] = useState(makeKey);
   const [submitting, setSubmitting] = useState(false);
@@ -81,22 +139,164 @@ export const BookPage: React.FC = () => {
   const currentPriceInr = selectedPkg ? selectedPkg.prices[vehicleCategory] : 0;
   const currentPricePaise = selectedPkg ? selectedPkg.pricesPaise[vehicleCategory] : 0;
 
-  const requestGps = () => {
-    if (!navigator.geolocation) {
-      setGpsStatus('Location is unavailable on this browser. Enter address manually.');
+  const applyDetectedCoords = async (nextCoords: GeoCoords, context: 'step1' | 'step4') => {
+    geoAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    geoAbortRef.current = ctrl;
+
+    setCoords(nextCoords);
+    setManualPinError(null);
+    setGpsPhase('geocoding');
+
+    const geo = await reverseGeocode(nextCoords.lat, nextCoords.lng, ctrl.signal);
+    if (ctrl.signal.aborted) return;
+
+    setDetectedGeo(geo);
+
+    const latest = addressStateRef.current;
+    let filledAddressNow = false;
+    const areaNameForFallback = selectedArea?.name;
+
+    if (geo?.streetAddress) {
+      if (!latest.address.trim() || latest.addressAutoFilled) {
+        setAddress(geo.streetAddress);
+        setAddressAutoFilled(true);
+        filledAddressNow = true;
+      }
+    } else if (context === 'step4' && (!latest.address.trim() || latest.addressAutoFilled)) {
+      const fallbackAddr = `GPS Pin (${nextCoords.lat.toFixed(5)}, ${nextCoords.lng.toFixed(5)})${areaNameForFallback ? `, ${areaNameForFallback}` : ''}`;
+      setAddress(fallbackAddr);
+      setAddressAutoFilled(true);
+      filledAddressNow = true;
+    }
+
+    if (geo?.pinCode && (!latest.pinCode.trim() || latest.pinAutoFilled)) {
+      setPinCode(geo.pinCode);
+      setPinAutoFilled(true);
+    }
+    if (geo?.landmark && (!latest.landmark.trim() || latest.landmarkAutoFilled)) {
+      setLandmark(geo.landmark);
+      setLandmarkAutoFilled(true);
+    }
+
+    if (context === 'step1' || !serviceAreaId) {
+      const match = matchServiceArea(nextCoords, activeAreas, geo);
+      if (match.areaId) {
+        setServiceAreaId(match.areaId);
+        setOutOfArea(false);
+        setSlotMinutes(null);
+        const placeLabel = geo?.localityHint || match.areaName;
+        setGpsMessage({
+          tone: 'success',
+          text: `Detected near ${placeLabel} — selected ${match.areaName} and attached GPS pin.`,
+        });
+      } else if (match.outsideMehsana) {
+        const cityNote = geo?.city ? ` (${geo.city})` : '';
+        const distNote = match.distanceKm !== null ? ` (~${match.distanceKm} km away)` : '';
+        setGpsMessage({
+          tone: 'warning',
+          text: `Current location detected${cityNote} — outside Mehsana demo coverage${distNote}. Your GPS pin is saved; pick a Mehsana demo locality below to continue, or tap "My area is not listed".`,
+        });
+      } else {
+        setGpsMessage({
+          tone: 'success',
+          text: `GPS pin attached (${nextCoords.lat.toFixed(5)}, ${nextCoords.lng.toFixed(5)}). Choose your Mehsana locality below.`,
+        });
+      }
       return;
     }
-    setGpsStatus('Requesting location...');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({ lat: Number(pos.coords.latitude.toFixed(6)), lng: Number(pos.coords.longitude.toFixed(6)) });
-        setGpsStatus('Location attached. You can still edit the address manually.');
-      },
-      () => {
-        setGpsStatus('Location denied — please enter your address manually below.');
-      },
-      { timeout: 8000 },
-    );
+
+    if (geo?.streetAddress) {
+      if (filledAddressNow) {
+        setGpsMessage({
+          tone: 'success',
+          text: 'Current location attached and address filled. Add flat/house no. if needed.',
+        });
+      } else {
+        setGpsMessage({
+          tone: 'success',
+          text: 'GPS pin attached. Your typed address was kept — tap "Use detected address" below to replace it.',
+        });
+      }
+    } else {
+      setGpsMessage({
+        tone: 'success',
+        text: `GPS pin attached (${nextCoords.lat.toFixed(5)}, ${nextCoords.lng.toFixed(5)}). Please add your house/flat no. or society name.`,
+      });
+    }
+  };
+
+  const requestCurrentLocation = async (context: 'step1' | 'step4') => {
+    if (gpsLoading) return;
+    setGpsLoading(true);
+    setGpsPhase('locating');
+    setManualPinError(null);
+    setGpsMessage({ tone: 'info', text: 'Detecting your current location...' });
+    try {
+      const nextCoords = await getCurrentBrowserPosition();
+      await applyDetectedCoords(nextCoords, context);
+    } catch (err) {
+      const message = isGeoError(err)
+        ? err.message
+        : 'Unable to read your current location. Try again, paste a Google Maps link, or enter your address manually.';
+      setGpsMessage({ tone: 'error', text: message });
+      if (context === 'step4') {
+        setManualPinOpen(true);
+      }
+    } finally {
+      setGpsLoading(false);
+      setGpsPhase('idle');
+    }
+  };
+
+  const handleAttachManualPin = async (context: 'step1' | 'step4') => {
+    const parsed = parseCoordinatesInput(manualPinInput);
+    if (!parsed.coords) {
+      setManualPinError(parsed.error ?? 'Enter valid coordinates or a Google Maps URL.');
+      return;
+    }
+    setManualPinError(null);
+    setManualPinInput('');
+    setManualPinOpen(false);
+    setGpsLoading(true);
+    try {
+      await applyDetectedCoords(parsed.coords, context);
+    } finally {
+      setGpsLoading(false);
+      setGpsPhase('idle');
+    }
+  };
+
+  const applyDetectedAddressToForm = () => {
+    if (detectedGeo?.streetAddress) {
+      setAddress(detectedGeo.streetAddress);
+      setAddressAutoFilled(true);
+      if (detectedGeo.pinCode) {
+        setPinCode(detectedGeo.pinCode);
+        setPinAutoFilled(true);
+      }
+      if (detectedGeo.landmark) {
+        setLandmark(detectedGeo.landmark);
+        setLandmarkAutoFilled(true);
+      }
+      setGpsMessage({
+        tone: 'success',
+        text: 'Address updated from detected location. Add flat/house no. if needed.',
+      });
+    } else if (coords) {
+      setAddress(
+        `GPS Pin (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})${selectedArea ? `, ${selectedArea.name}` : ''}`,
+      );
+      setAddressAutoFilled(true);
+    }
+  };
+
+  const clearGpsPin = () => {
+    geoAbortRef.current?.abort();
+    setCoords(null);
+    setDetectedGeo(null);
+    setGpsMessage(null);
+    setManualPinError(null);
   };
 
   const handleSubmit = async () => {
@@ -243,9 +443,104 @@ export const BookPage: React.FC = () => {
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2.2rem', margin: '6px 0 8px', textTransform: 'uppercase' }}>
               CHECK COVERAGE
             </h1>
-            <p style={{ fontSize: '0.88rem', color: '#555', margin: '0 0 18px', lineHeight: 1.55 }}>
+            <p style={{ fontSize: '0.88rem', color: '#555', margin: '0 0 14px', lineHeight: 1.55 }}>
               Select your locality in Mehsana (demo coverage areas until confirmed by owner).
             </p>
+
+            <div style={{ marginBottom: 16 }}>
+              <button
+                type="button"
+                disabled={gpsLoading}
+                onClick={() => void requestCurrentLocation('step1')}
+                style={{
+                  width: '100%',
+                  minHeight: 46,
+                  padding: '10px 14px',
+                  border: '1.5px solid #111',
+                  background: '#fff',
+                  color: '#111',
+                  fontWeight: 700,
+                  fontSize: '0.84rem',
+                  cursor: gpsLoading ? 'wait' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  opacity: gpsLoading ? 0.75 : 1,
+                }}
+              >
+                {gpsLoading ? (
+                  <Loader2 size={16} className="br-spin" aria-hidden="true" />
+                ) : (
+                  <LocateFixed size={16} aria-hidden="true" />
+                )}
+                <span>
+                  {gpsLoading
+                    ? gpsPhase === 'geocoding'
+                      ? 'Matching coverage area...'
+                      : 'Detecting current location...'
+                    : coords
+                      ? 'Update Current Location'
+                      : 'Use My Current Location'}
+                </span>
+              </button>
+
+              {gpsMessage && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  style={{
+                    ...GPS_BANNER_STYLES[gpsMessage.tone],
+                    marginTop: 10,
+                    padding: '10px 12px',
+                    fontSize: '0.8rem',
+                    lineHeight: 1.45,
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {gpsMessage.text}
+                </div>
+              )}
+
+              {coords && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: '8px 10px',
+                    border: '1px solid #d4d4d4',
+                    background: '#fafafa',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    fontSize: '0.76rem',
+                    color: '#222',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <MapPin size={14} aria-hidden="true" />
+                    GPS Pin: {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearGpsPin}
+                    style={{
+                      border: 0,
+                      background: 'transparent',
+                      color: '#991b1b',
+                      fontWeight: 700,
+                      fontSize: '0.76rem',
+                      textDecoration: 'underline',
+                      cursor: 'pointer',
+                      padding: '4px 2px',
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+            </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {activeAreas.map((area) => (
                 <button
@@ -555,11 +850,267 @@ export const BookPage: React.FC = () => {
                 onSelectModel={(opt) => setVehicleModel(opt.label)}
                 placeholder="Type & select (e.g., Tata Nexon, Honda City, Hyundai Creta)"
               />
+
+              <div
+                style={{
+                  border: coords ? '1px solid #86efac' : '1px solid #d4d4d4',
+                  background: coords ? '#f0fdf4' : '#fafafa',
+                  padding: 14,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#111' }}>
+                    Current Location &amp; GPS Pin (Optional)
+                  </span>
+                  {coords && (
+                    <span
+                      style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        padding: '2px 8px',
+                        background: '#14532d',
+                        color: '#fff',
+                      }}
+                    >
+                      Attached
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={gpsLoading}
+                  onClick={() => void requestCurrentLocation('step4')}
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    padding: '10px 14px',
+                    border: '1.5px solid #111',
+                    background: '#fff',
+                    color: '#111',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    cursor: gpsLoading ? 'wait' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    opacity: gpsLoading ? 0.75 : 1,
+                  }}
+                >
+                  {gpsLoading ? (
+                    <Loader2 size={15} className="br-spin" aria-hidden="true" />
+                  ) : (
+                    <LocateFixed size={15} aria-hidden="true" />
+                  )}
+                  <span>
+                    {gpsLoading
+                      ? gpsPhase === 'geocoding'
+                        ? 'Fetching address...'
+                        : 'Detecting current location...'
+                      : coords
+                        ? 'Update Current Location'
+                        : 'Use My Current Location & Attach GPS Pin'}
+                  </span>
+                </button>
+
+                {coords && (
+                  <div style={{ fontSize: '0.78rem', color: '#14532d', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontWeight: 600 }}>
+                      <MapPin size={14} aria-hidden="true" />
+                      <span>
+                        {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
+                        {coords.accuracyMeters ? ` · ±${coords.accuracyMeters} m` : ''}
+                      </span>
+                    </div>
+
+                    {detectedGeo?.streetAddress && (
+                      <div style={{ color: '#166534', wordBreak: 'break-word' }}>
+                        <strong>Detected:</strong> {detectedGeo.streetAddress}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginTop: 2 }}>
+                      <a
+                        href={buildPinPreviewUrl(coords)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          fontWeight: 700,
+                          color: '#111',
+                          textDecoration: 'underline',
+                        }}
+                      >
+                        View on Google Maps <ExternalLink size={13} aria-hidden="true" />
+                      </a>
+
+                      {detectedGeo?.streetAddress && detectedGeo.streetAddress.trim() !== address.trim() && (
+                        <button
+                          type="button"
+                          onClick={applyDetectedAddressToForm}
+                          style={{
+                            border: '1px solid #14532d',
+                            background: '#fff',
+                            color: '#14532d',
+                            fontWeight: 700,
+                            fontSize: '0.74rem',
+                            padding: '4px 10px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Use detected address
+                        </button>
+                      )}
+
+                      {!detectedGeo?.streetAddress && address.trim().length < 5 && (
+                        <button
+                          type="button"
+                          onClick={applyDetectedAddressToForm}
+                          style={{
+                            border: '1px solid #14532d',
+                            background: '#fff',
+                            color: '#14532d',
+                            fontWeight: 700,
+                            fontSize: '0.74rem',
+                            padding: '4px 10px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Use GPS pin as address
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={clearGpsPin}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          border: 0,
+                          background: 'transparent',
+                          color: '#991b1b',
+                          fontWeight: 700,
+                          fontSize: '0.76rem',
+                          textDecoration: 'underline',
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        <Trash2 size={13} aria-hidden="true" /> Remove pin
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {gpsMessage && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    style={{
+                      ...GPS_BANNER_STYLES[gpsMessage.tone],
+                      padding: '9px 11px',
+                      fontSize: '0.78rem',
+                      lineHeight: 1.45,
+                      wordBreak: 'break-word',
+                    }}
+                  >
+                    {gpsMessage.text}
+                  </div>
+                )}
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualPinOpen((v) => !v);
+                      setManualPinError(null);
+                    }}
+                    style={{
+                      border: 0,
+                      background: 'transparent',
+                      padding: 0,
+                      color: '#333',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      textDecoration: 'underline',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {manualPinOpen
+                      ? 'Hide Google Maps link / coordinates'
+                      : "Can't use GPS? Paste Google Maps link or coordinates"}
+                  </button>
+
+                  {manualPinOpen && (
+                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <label htmlFor="manual-gps-input" style={{ fontSize: '0.76rem', fontWeight: 700, color: '#222' }}>
+                        Google Maps URL or Latitude, Longitude
+                      </label>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        <input
+                          id="manual-gps-input"
+                          type="text"
+                          value={manualPinInput}
+                          onChange={(e) => {
+                            setManualPinInput(e.target.value);
+                            if (manualPinError) setManualPinError(null);
+                          }}
+                          placeholder="e.g., 23.5979, 72.3693 or Google Maps URL"
+                          style={{
+                            flex: '1 1 180px',
+                            minWidth: 0,
+                            minHeight: 42,
+                            padding: '8px 10px',
+                            border: '1px solid #999',
+                            background: '#fff',
+                            fontSize: '0.8rem',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={gpsLoading}
+                          onClick={() => void handleAttachManualPin('step4')}
+                          style={{
+                            minHeight: 42,
+                            padding: '0 14px',
+                            border: '1px solid #111',
+                            background: '#111',
+                            color: '#fff',
+                            fontWeight: 700,
+                            fontSize: '0.78rem',
+                            cursor: gpsLoading ? 'wait' : 'pointer',
+                          }}
+                        >
+                          Attach Pin
+                        </button>
+                      </div>
+                      {manualPinError && (
+                        <div style={{ fontSize: '0.76rem', color: '#991b1b', lineHeight: 1.4 }}>
+                          {manualPinError}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
               <label>
                 <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>House / Society & Street Address *</div>
                 <textarea
                   value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    setAddressAutoFilled(false);
+                  }}
                   rows={2}
                   style={{ width: '100%', padding: '10px 12px', border: '1px solid #ccc' }}
                   placeholder="House/Flat no., society name"
@@ -568,23 +1119,27 @@ export const BookPage: React.FC = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <label>
                   <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>PIN Code</div>
-                  <input value={pinCode} onChange={(e) => setPinCode(e.target.value)} style={{ width: '100%', minHeight: 44, padding: '8px 12px', border: '1px solid #ccc' }} placeholder="384002" />
+                  <input
+                    value={pinCode}
+                    onChange={(e) => {
+                      setPinCode(e.target.value);
+                      setPinAutoFilled(false);
+                    }}
+                    style={{ width: '100%', minHeight: 44, padding: '8px 12px', border: '1px solid #ccc' }}
+                    placeholder="384002"
+                  />
                 </label>
                 <label>
                   <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>Landmark (optional)</div>
-                  <input value={landmark} onChange={(e) => setLandmark(e.target.value)} style={{ width: '100%', minHeight: 44, padding: '8px 12px', border: '1px solid #ccc' }} />
+                  <input
+                    value={landmark}
+                    onChange={(e) => {
+                      setLandmark(e.target.value);
+                      setLandmarkAutoFilled(false);
+                    }}
+                    style={{ width: '100%', minHeight: 44, padding: '8px 12px', border: '1px solid #ccc' }}
+                  />
                 </label>
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  onClick={requestGps}
-                  style={{ minHeight: 42, padding: '0 14px', border: '1px solid #111', background: '#fff', fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}
-                >
-                  <LocateFixed size={15} /> Attach GPS Pin (Optional)
-                </button>
-                {gpsStatus && <div style={{ fontSize: '0.76rem', color: '#555', marginTop: 6 }}>{gpsStatus}</div>}
               </div>
 
               <div style={{ border: '1px solid #e5e5e5', padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -666,9 +1221,22 @@ export const BookPage: React.FC = () => {
                 <span><strong>Time:</strong> {formatIstDate(effectiveDate)} · {formatSlotTime(slotMinutes)} IST</span>
                 <button type="button" onClick={() => setStep(3)} style={{ border: 0, background: 'transparent', textDecoration: 'underline', cursor: 'pointer' }}>Edit</button>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                 <span><strong>Visit:</strong> {customerName}, {vehicleModel}</span>
-                <button type="button" onClick={() => setStep(4)} style={{ border: 0, background: 'transparent', textDecoration: 'underline', cursor: 'pointer' }}>Edit</button>
+                <button type="button" onClick={() => setStep(4)} style={{ border: 0, background: 'transparent', textDecoration: 'underline', cursor: 'pointer', flexShrink: 0 }}>Edit</button>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                <span style={{ wordBreak: 'break-word' }}>
+                  <strong>Address:</strong> {address.trim()}{pinCode.trim() ? `, ${pinCode.trim()}` : ''}
+                </span>
+                <button type="button" onClick={() => setStep(4)} style={{ border: 0, background: 'transparent', textDecoration: 'underline', cursor: 'pointer', flexShrink: 0 }}>Edit</button>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                <span>
+                  <strong>GPS Pin:</strong>{' '}
+                  {coords ? `Attached (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})` : 'Not attached'}
+                </span>
+                <button type="button" onClick={() => setStep(4)} style={{ border: 0, background: 'transparent', textDecoration: 'underline', cursor: 'pointer', flexShrink: 0 }}>Edit</button>
               </div>
               <div style={{ borderTop: '1px solid #111', paddingTop: 12, display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '1.05rem' }}>
                 <span>Estimated Total (Demo)</span>

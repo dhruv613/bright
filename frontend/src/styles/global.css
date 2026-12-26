@@ -745,11 +745,28 @@ textarea {
   }
 }
 
+@keyframes br-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.br-spin {
+  animation: br-spin 0.9s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .br-intro,
   .br-header,
   .br-hero-frame,
   .br-mobile-sticky {
     transition: none !important;
+  }
+
+  .br-spin {
+    animation: none !important;
   }
 }
