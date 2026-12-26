@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -9,7 +9,9 @@ import {
   ExternalLink,
   Loader2,
   LocateFixed,
+  LogOut,
   MapPin,
+  Phone,
   Trash2,
 } from 'lucide-react';
 import {
@@ -18,12 +20,15 @@ import {
   formatInr,
   formatIstDate,
   formatSlotTime,
+  getTodayIst,
   publicApi,
+  toTelHref,
   type BookingConfirmation,
   type SlotItem,
   type VehicleCategoryKey,
 } from '@/services/api';
 import { BUSINESS_FALLBACK, MEDIA } from '@/config/media';
+import { useCustomerAuth } from '@/hooks/useCustomerAuth';
 import { BrightWordmark } from '@/components/BrightWordmark';
 import { CarModelCombobox } from '@/components/CarModelCombobox';
 import {
@@ -51,6 +56,8 @@ const makeKey = () => `bk-${Date.now()}-${Math.random().toString(36).slice(2, 10
 export const BookPage: React.FC = () => {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { customer, loading: authLoading, setCustomer, logout } = useCustomerAuth();
 
   const { data: catalog, isLoading, isError } = useQuery({
     queryKey: ['public-catalog'],
@@ -110,6 +117,12 @@ export const BookPage: React.FC = () => {
 
   useEffect(() => () => geoAbortRef.current?.abort(), []);
 
+  useEffect(() => {
+    if (!customer) return;
+    setCustomerName((prev) => (prev.trim() ? prev : customer.name));
+    setCustomerPhone((prev) => (prev.trim() ? prev : customer.phone));
+  }, [customer]);
+
   const [idempotencyKey, setIdempotencyKey] = useState(makeKey);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -121,8 +134,10 @@ export const BookPage: React.FC = () => {
   const packages = catalog?.packages ?? [];
   const selectedPkg = packages.find((p) => p.id === serviceId) ?? packages[0];
   const selectedArea = activeAreas.find((a) => a.id === serviceAreaId);
-  const todayIst = catalog?.todayIst ?? '2026-12-23';
+  const todayIst = catalog?.todayIst ?? getTodayIst();
   const effectiveDate = bookingDate || addDaysIso(todayIst, 1);
+  const businessPhone = catalog?.business.phone ?? BUSINESS_FALLBACK.phone;
+  const telHref = toTelHref(businessPhone);
 
   const dateChoices = useMemo(
     () => Array.from({ length: catalog?.business.maxAdvanceDays ?? 14 }, (_, i) => addDaysIso(todayIst, i)),
@@ -195,7 +210,7 @@ export const BookPage: React.FC = () => {
         const distNote = match.distanceKm !== null ? ` (~${match.distanceKm} km away)` : '';
         setGpsMessage({
           tone: 'warning',
-          text: `Current location detected${cityNote} — outside Mehsana demo coverage${distNote}. Your GPS pin is saved; pick a Mehsana demo locality below to continue, or tap "My area is not listed".`,
+          text: `Current location detected${cityNote} — outside Mehsana coverage${distNote}. Your GPS pin is saved; pick a Mehsana locality below to continue, or tap "My area is not listed".`,
         });
       } else {
         setGpsMessage({
@@ -331,6 +346,11 @@ export const BookPage: React.FC = () => {
       setConfirmation(res);
     } catch (err) {
       if (err instanceof PublicApiError) {
+        if (err.status === 401) {
+          setCustomer(null);
+          navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`, { replace: true });
+          return;
+        }
         setErrorMsg(err.message);
         if (err.code === 'QUOTE_CHANGED') {
           setIdempotencyKey(makeKey());
@@ -346,6 +366,28 @@ export const BookPage: React.FC = () => {
       setSubmitting(false);
     }
   };
+
+  if (authLoading) {
+    return (
+      <div>
+        <header className="br-app-header">
+          <Link to="/" className="br-icon-btn" aria-label="Back to home"><ArrowLeft size={20} /></Link>
+          <BrightWordmark color="dark" size="1.3rem" />
+          <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Mehsana</span>
+        </header>
+        <main className="br-app-shell" style={{ padding: '32px 18px' }}>Checking account...</main>
+      </div>
+    );
+  }
+
+  if (!customer) {
+    return (
+      <Navigate
+        to={`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`}
+        replace
+      />
+    );
+  }
 
   const copyLink = async () => {
     if (!confirmation) return;
@@ -425,7 +467,27 @@ export const BookPage: React.FC = () => {
           <ArrowLeft size={20} />
         </button>
         <BrightWordmark color="dark" size="1.3rem" />
-        <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Mehsana</span>
+        <button
+          type="button"
+          onClick={() => {
+            void logout().then(() => navigate('/'));
+          }}
+          title={`Signed in as ${customer.name} — Sign out`}
+          style={{
+            border: 0,
+            background: 'transparent',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+            color: '#444',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+          }}
+        >
+          <span>{customer.name.split(' ')[0]}</span>
+          <LogOut size={14} />
+        </button>
       </header>
 
       <main className="br-app-shell">
@@ -444,7 +506,7 @@ export const BookPage: React.FC = () => {
               CHECK COVERAGE
             </h1>
             <p style={{ fontSize: '0.88rem', color: '#555', margin: '0 0 14px', lineHeight: 1.55 }}>
-              Select your locality in Mehsana (demo coverage areas until confirmed by owner).
+              Select your locality in Mehsana to check doorstep availability.
             </p>
 
             <div style={{ marginBottom: 16 }}>
@@ -585,9 +647,9 @@ export const BookPage: React.FC = () => {
 
             {outOfArea && (
               <div style={{ marginTop: 16, padding: 14, background: '#fff7ed', border: '1px solid #fdba74', fontSize: '0.86rem', lineHeight: 1.55 }}>
-                This area is outside our current demo coverage list. Please call or WhatsApp BRIGHT at{' '}
-                <a href={BUSINESS_FALLBACK.telHref} style={{ fontWeight: 700, textDecoration: 'underline' }}>
-                  {BUSINESS_FALLBACK.phone}
+                This area is outside our listed coverage zones. Please call or WhatsApp BRIGHT at{' '}
+                <a href={telHref} style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                  {businessPhone}
                 </a>{' '}
                 to check availability.
               </div>
@@ -602,6 +664,13 @@ export const BookPage: React.FC = () => {
             >
               Continue to Wash Selection <ArrowRight size={16} />
             </button>
+
+            <div style={{ marginTop: 16, textAlign: 'center', fontSize: '0.82rem', color: '#555' }}>
+              Prefer calling?{' '}
+              <a href={telHref} style={{ fontWeight: 700, textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Phone size={13} /> Call Booking: {businessPhone}
+              </a>
+            </div>
           </div>
         )}
 
@@ -669,7 +738,7 @@ export const BookPage: React.FC = () => {
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
                 <span style={{ fontSize: '0.86rem', fontWeight: 700 }}>Wash package</span>
-                <span style={{ fontSize: '0.75rem', color: '#666' }}>Demo prices</span>
+                <span style={{ fontSize: '0.75rem', color: '#666' }}>Transparent rates</span>
               </div>
 
               <div style={{ borderTop: '1px solid #e5e5e5' }}>
@@ -1239,14 +1308,14 @@ export const BookPage: React.FC = () => {
                 <button type="button" onClick={() => setStep(4)} style={{ border: 0, background: 'transparent', textDecoration: 'underline', cursor: 'pointer', flexShrink: 0 }}>Edit</button>
               </div>
               <div style={{ borderTop: '1px solid #111', paddingTop: 12, display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '1.05rem' }}>
-                <span>Estimated Total (Demo)</span>
+                <span>Estimated Total</span>
                 <span>{formatInr(currentPriceInr)}</span>
               </div>
             </div>
 
             <p style={{ fontSize: '0.78rem', color: '#555', lineHeight: 1.55, margin: '14px 0 20px' }}>
               Pay after the wash by cash or UPI. Your contact details are shared with the assigned
-              specialist only after acceptance. Demo booking — no real SMS or payment charge occurs.
+              specialist only after acceptance.
             </p>
 
             <button

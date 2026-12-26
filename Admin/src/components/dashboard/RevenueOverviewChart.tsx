@@ -4,7 +4,7 @@ import type { ApexOptions } from 'apexcharts';
 import type { Booking } from '@/types';
 import { AppCard } from '@/components/common/AppCard';
 import { AppChart } from '@/components/common/AppChart';
-import { DEMO_TODAY_IST, formatInr, formatIstDate, formatIstMonth, shiftIstDate } from '@/utils/format';
+import { formatInr, formatIstDate, formatIstMonth, getTodayIst, shiftIstDate } from '@/utils/format';
 import { BRAND } from '@/theme/palette';
 
 type RangeKey = 'daily' | 'weekly' | 'monthly';
@@ -19,8 +19,9 @@ export const RevenueOverviewChart: React.FC<RevenueOverviewChartProps> = ({ book
   const [range, setRange] = useState<RangeKey>('daily');
 
   const chartData = useMemo(() => {
+    const todayIst = getTodayIst();
     if (range === 'daily') {
-      const days = [-6, -5, -4, -3, -2, -1, 0].map((offset) => shiftIstDate(DEMO_TODAY_IST, offset));
+      const days = [-6, -5, -4, -3, -2, -1, 0].map((offset) => shiftIstDate(todayIst, offset));
       return {
         labels: days.map((d) => formatIstDate(d)),
         completedValue: days.map((d) =>
@@ -38,8 +39,8 @@ export const RevenueOverviewChart: React.FC<RevenueOverviewChartProps> = ({ book
     if (range === 'weekly') {
       // Four rolling 7-day windows ending today.
       const weeks = [3, 2, 1, 0].map((back) => {
-        const start = shiftIstDate(DEMO_TODAY_IST, -7 * back - 6);
-        const end = shiftIstDate(DEMO_TODAY_IST, -7 * back);
+        const start = shiftIstDate(todayIst, -7 * back - 6);
+        const end = shiftIstDate(todayIst, -7 * back);
         return {
           label: `${formatIstDate(start)} – ${formatIstDate(end)}`,
           filter: (d: string) => d >= start && d <= end,
@@ -59,7 +60,7 @@ export const RevenueOverviewChart: React.FC<RevenueOverviewChartProps> = ({ book
         ),
       };
     }
-    const thisMonth = DEMO_TODAY_IST.slice(0, 7);
+    const thisMonth = todayIst.slice(0, 7);
     const previousMonth = shiftIstDate(`${thisMonth}-01`, -1).slice(0, 7);
     const months = [previousMonth, thisMonth].map((key) => ({ key, label: formatIstMonth(key) }));
     return {

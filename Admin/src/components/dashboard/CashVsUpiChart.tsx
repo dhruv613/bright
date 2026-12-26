@@ -4,7 +4,7 @@ import type { ApexOptions } from 'apexcharts';
 import type { Booking } from '@/types';
 import { AppCard } from '@/components/common/AppCard';
 import { AppChart } from '@/components/common/AppChart';
-import { DEMO_TODAY_IST, formatInr, shiftIstDate } from '@/utils/format';
+import { formatInr, getTodayIst, shiftIstDate } from '@/utils/format';
 import { BRAND } from '@/theme/palette';
 
 interface CashVsUpiChartProps {
@@ -16,7 +16,8 @@ export const CashVsUpiChart: React.FC<CashVsUpiChartProps> = ({ bookings }) => {
   const isDark = theme.palette.mode === 'dark';
 
   const stats = useMemo(() => {
-    const days = [-6, -5, -4, -3, -2, -1, 0].map((offset) => shiftIstDate(DEMO_TODAY_IST, offset));
+    const todayIst = getTodayIst();
+    const days = [-6, -5, -4, -3, -2, -1, 0].map((offset) => shiftIstDate(todayIst, offset));
     const labels = days.map((d) => 'SMTWTFS'[new Date(`${d}T12:00:00Z`).getUTCDay()]);
 
     const upiDaily = days.map((d) =>

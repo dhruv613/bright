@@ -16,7 +16,7 @@ import { IconArrowRight, IconEye, IconEyeOff, IconShieldLock } from '@tabler/ico
 import { useNavigate } from 'react-router-dom';
 import { BrightLogo } from '@/components/common/BrightLogo';
 import { BRAND } from '@/theme/palette';
-import { API_CONFIG, ApiError, authService, type AuthUser } from '@/services';
+import { ApiError, authService, type AuthUser } from '@/services';
 
 interface LoginPageProps {
   onLogin: (user?: AuthUser) => void;
@@ -35,12 +35,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-
-    if (API_CONFIG.useMocks) {
-      onLogin();
-      navigate('/');
-      return;
-    }
 
     if (!email.trim() || !password) {
       setError('Enter your admin email and password.');
@@ -97,7 +91,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
 
         <Chip
           icon={<IconShieldLock size={14} />}
-          label={API_CONFIG.useMocks ? 'Mock Preview Mode' : 'Operations Sign-In'}
+          label="Operations Sign-In"
           size="small"
           sx={{
             mb: 2.5,
@@ -121,46 +115,44 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
         )}
 
         <Box component="form" onSubmit={handleSubmit} noValidate>
-          {!API_CONFIG.useMocks && (
-            <Stack spacing={2} sx={{ mb: 2.5, textAlign: 'left' }}>
-              <TextField
-                fullWidth
-                required
-                type="email"
-                label="Admin Email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={submitting}
-              />
-              <TextField
-                fullWidth
-                required
-                type={showPassword ? 'text' : 'password'}
-                label="Password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={submitting}
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        edge="end"
-                        size="small"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        onClick={() => setShowPassword((v) => !v)}
-                        onMouseDown={(e) => e.preventDefault()}
-                        disabled={submitting}
-                      >
-                        {showPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-              />
-            </Stack>
-          )}
+          <Stack spacing={2} sx={{ mb: 2.5, textAlign: 'left' }}>
+            <TextField
+              fullWidth
+              required
+              type="email"
+              label="Admin Email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={submitting}
+            />
+            <TextField
+              fullWidth
+              required
+              type={showPassword ? 'text' : 'password'}
+              label="Password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={submitting}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      edge="end"
+                      size="small"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      onClick={() => setShowPassword((v) => !v)}
+                      onMouseDown={(e) => e.preventDefault()}
+                      disabled={submitting}
+                    >
+                      {showPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+            />
+          </Stack>
 
           <Button
             fullWidth
@@ -171,16 +163,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
             endIcon={<IconArrowRight size={18} />}
             sx={{ py: 1.25, borderRadius: '12px', fontSize: '0.95rem' }}
           >
-            {submitting
-              ? 'Signing in...'
-              : API_CONFIG.useMocks
-                ? 'Enter Mock Dashboard'
-                : 'Sign In to Admin'}
+            {submitting ? 'Signing in...' : 'Sign In to Admin'}
           </Button>
         </Box>
 
         <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 2.5 }}>
-          Support: +91 91574 90456 · @bright_car_07
+          Support: +91 99247 27716 · @bright_car_07
         </Typography>
       </Card>
     </Box>

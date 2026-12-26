@@ -1,5 +1,3 @@
-import { API_CONFIG } from '@/services/apiClient';
-
 export const getTodayIst = (): string => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
@@ -9,13 +7,12 @@ export const getTodayIst = (): string => {
   }).formatToParts(new Date());
   const y = parts.find((p) => p.type === 'year')?.value ?? '2026';
   const m = parts.find((p) => p.type === 'month')?.value ?? '12';
-  const d = parts.find((p) => p.type === 'day')?.value ?? '23';
+  const d = parts.find((p) => p.type === 'day')?.value ?? '26';
   return `${y}-${m}-${d}`;
 };
 
 export const getCurrentIstMonth = (): string => getTodayIst().slice(0, 7);
 
-export const DEMO_TODAY_IST = API_CONFIG.useMocks ? '2026-12-22' : getTodayIst();
 /** `offset` days from an IST calendar date (negative = earlier). */
 export const shiftIstDate = (dateStr: string, offset: number): string => {
   const date = new Date(`${dateStr}T12:00:00Z`);
@@ -30,8 +27,6 @@ export const greetingForNow = (now = new Date()): string => {
   if (hour < 12) return 'Good morning';
   return hour < 17 ? 'Good afternoon' : 'Good evening';
 };
-
-export const DEMO_NOW_MINUTES = 660; // 11:00 AM IST baseline for explicit mock mode only
 
 export const formatInr = (amount: number): string =>
   `₹${Math.round(amount).toLocaleString('en-IN')}`;
@@ -71,7 +66,7 @@ export const formatIstDate = (dateStr: string, full = false): string => {
   });
 };
 
-export const formatIstHeaderDate = (dateStr = DEMO_TODAY_IST): string => {
+export const formatIstHeaderDate = (dateStr = getTodayIst()): string => {
   const date = new Date(`${dateStr}T12:00:00+05:30`);
   return date.toLocaleDateString('en-IN', {
     timeZone: 'Asia/Kolkata',

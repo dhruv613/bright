@@ -460,7 +460,7 @@ export const ProfilePage: React.FC = () => {
               </Box>
             )}
             <Typography variant="caption" color="text.secondary" sx={{ pt: 1 }}>
-              To update your shift, phone, or mapped areas, contact BRIGHT Admin at +91 91574 90456.
+              To update your shift, phone, or mapped areas, contact BRIGHT Admin at +91 99247 27716.
             </Typography>
           </Stack>
         </CardContent>

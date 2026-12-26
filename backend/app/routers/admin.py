@@ -649,7 +649,7 @@ def admin_save_worker(
             if payload.password:
                 w.account.password_hash = hash_password(payload.password)
     else:
-        email = (payload.email or f"{payload.name.lower().replace(' ', '.')}@brightcarwash.demo").strip().lower()
+        email = (payload.email or f"{payload.name.lower().replace(' ', '.')}@brightcarwash.in").strip().lower()
         existing_acc = db.execute(select(StaffAccount).where(StaffAccount.email == email)).scalar_one_or_none()
         if existing_acc:
             raise HTTPException(status_code=409, detail={"code": "EMAIL_EXISTS", "message": "An account with this email already exists."})

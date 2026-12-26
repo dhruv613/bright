@@ -29,8 +29,7 @@ import { AppCard } from '@/components/common/AppCard';
 import { StatCard } from '@/components/common/StatCard';
 import { AppChart } from '@/components/common/AppChart';
 import { formatInr, formatIstMonth, getCurrentIstMonth } from '@/utils/format';
-import { API_CONFIG, adminService } from '@/services';
-import { exportToCsv } from '@/utils/csv';
+import { adminService } from '@/services';
 import { BRAND } from '@/theme/palette';
 
 const shiftMonth = (ym: string, delta: number): string => {
@@ -42,7 +41,7 @@ const shiftMonth = (ym: string, delta: number): string => {
 export const MonthlyReportsPage: React.FC = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
-  const currentMonth = API_CONFIG.useMocks ? '2026-12' : getCurrentIstMonth();
+  const currentMonth = getCurrentIstMonth();
   const prevMonth = shiftMonth(currentMonth, -1);
   const [month, setMonth] = useState(currentMonth);
   const [workerFilter, setWorkerFilter] = useState('ALL');
@@ -90,31 +89,7 @@ export const MonthlyReportsPage: React.FC = () => {
 
   const handleExport = () => {
     if (!report) return;
-    if (!API_CONFIG.useMocks) {
-      void adminService.downloadMonthlyCsv(month, workerFilter);
-      return;
-    }
-    exportToCsv(
-      `bright-monthly-report-${month}.csv`,
-      ['Worker', 'Offered', 'Accepted', 'Declined', 'Timed Out', 'Withdrawn', 'Pending', 'Acceptance %', 'Jobs Finished', 'Avg Min', 'Completed Value INR', 'Collected INR'],
-      report.workerOffers.map((o) => {
-        const d = report.workerDelivery.find((x) => x.workerId === o.workerId);
-        return [
-          o.workerName,
-          o.offered,
-          o.accepted,
-          o.declined,
-          o.timedOut,
-          o.withdrawn,
-          o.pending,
-          o.acceptanceRate === null ? '—' : `${o.acceptanceRate}%`,
-          d?.jobsFinished ?? 0,
-          d?.avgMinutesPerWash ?? '—',
-          d?.completedValue ?? 0,
-          d?.paymentCollected ?? 0,
-        ];
-      }),
-    );
+    void adminService.downloadMonthlyCsv(month, workerFilter);
   };
 
   return (
@@ -183,7 +158,7 @@ export const MonthlyReportsPage: React.FC = () => {
 
           {/* Service-wise Revenue Chart + Breakdown */}
           <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 7fr) minmax(0, 5fr)' } }}>
-            <AppCard title="Service-Wise Completed Value" subtitle={`${formatIstMonth(month)} (demo rates)`}>
+            <AppCard title="Service-Wise Completed Value" subtitle={formatIstMonth(month)}>
               <AppChart type="bar" height={255} options={chartOptions} series={series} />
             </AppCard>
             <AppCard title="Package Revenue Share" noPadding>

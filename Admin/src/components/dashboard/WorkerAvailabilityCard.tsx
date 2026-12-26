@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Booking, Worker } from '@/types';
 import { AppCard } from '@/components/common/AppCard';
 import { getWorkerLiveStatus } from '@/utils/eligibility';
-import { DEMO_TODAY_IST, formatSlotTime } from '@/utils/format';
+import { formatSlotTime, getTodayIst } from '@/utils/format';
 import { BRAND } from '@/theme/palette';
 
 interface WorkerAvailabilityCardProps {
@@ -35,10 +35,11 @@ export const WorkerAvailabilityCard: React.FC<WorkerAvailabilityCardProps> = ({
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {workers.map((worker) => {
-          const live = getWorkerLiveStatus(worker, bookings, DEMO_TODAY_IST);
+          const todayIst = getTodayIst();
+          const live = getWorkerLiveStatus(worker, bookings, todayIst);
           const todayDone = bookings.filter(
             (b) =>
-              b.bookingDate === DEMO_TODAY_IST &&
+              b.bookingDate === todayIst &&
               b.status === 'COMPLETED' &&
               (b.actualWorkerId ?? b.assignedWorkerId) === worker.id,
           ).length;

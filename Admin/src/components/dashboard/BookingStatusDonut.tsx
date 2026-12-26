@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Booking, BookingStatus } from '@/types';
 import { AppCard } from '@/components/common/AppCard';
 import { AppChart } from '@/components/common/AppChart';
-import { DEMO_TODAY_IST } from '@/utils/format';
+import { getTodayIst } from '@/utils/format';
 
 interface BookingStatusDonutProps {
   bookings: Booking[];
@@ -27,7 +27,8 @@ export const BookingStatusDonut: React.FC<BookingStatusDonutProps> = ({ bookings
   const navigate = useNavigate();
 
   const todayRows = useMemo(() => {
-    const todays = bookings.filter((b) => b.bookingDate === DEMO_TODAY_IST);
+    const todayIst = getTodayIst();
+    const todays = bookings.filter((b) => b.bookingDate === todayIst);
     return {
       total: todays.length,
       items: STATUS_META.map((meta) => ({

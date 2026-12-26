@@ -357,3 +357,21 @@ export interface AdminUser {
   avatarInitials: string;
   avatarUrl?: string | null;
 }
+
+export interface CreateBookingInput {
+  customerName: string;
+  customerPhone: string;
+  vehicleModel: string;
+  vehicleCategory: VehicleCategoryKey;
+  serviceId: string;
+  bookingDate: string;
+  slotMinutes: number;
+  address: string;
+  locality: string;
+  landmark?: string;
+  accessNotes?: string;
+  hasParkingPermission: boolean;
+  hasWater: boolean;
+  hasPower: boolean;
+  source?: Booking['source'];
+}

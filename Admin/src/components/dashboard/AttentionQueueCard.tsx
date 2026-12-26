@@ -207,7 +207,7 @@ export const AttentionQueueCard: React.FC<AttentionQueueCardProps> = ({
                               ? 'Flagged: check parking/water/power before sending worker'
                               : hasExpired
                                 ? 'Previous offer closed — assign another eligible worker'
-                                : `Demo snapshot ${formatInr(b.amountInr)} — ready for dispatch`}
+                                : `Quoted ${formatInr(b.amountInr)} — ready for dispatch`}
                     </Typography>
                   </Box>
                 </Box>

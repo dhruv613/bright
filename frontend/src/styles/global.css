@@ -240,6 +240,71 @@ textarea {
   background: var(--bright-gold);
 }
 
+.br-hero-call-cta {
+  margin-top: 12px;
+  min-height: 48px;
+  min-width: 240px;
+  width: min(290px, calc(100vw - 48px));
+  padding: 8px 16px;
+  background: rgba(10, 10, 10, 0.72);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.br-hero-call-cta:hover {
+  background: rgba(10, 10, 10, 0.92);
+  border-color: var(--bright-gold);
+}
+
+.br-hero-call-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bright-gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.br-hero-call-number {
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+}
+
+.br-call-btn-light {
+  min-height: 46px;
+  padding: 0 20px;
+  background: #ffffff;
+  color: #111111;
+  border: 1px solid #111111;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.br-call-btn-light:hover {
+  background: var(--bright-gold);
+  border-color: var(--bright-gold);
+}
+
 /* --- White Detail Spread --- */
 .br-details {
   background: #ffffff;

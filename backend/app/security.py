@@ -18,7 +18,16 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import db_now, get_db
-from app.models import CustomerTrackingGrant, IdempotencyKey, RateLimitEntry, StaffAccount, StaffSession, Worker
+from app.models import (
+    CustomerAccount,
+    CustomerSession,
+    CustomerTrackingGrant,
+    IdempotencyKey,
+    RateLimitEntry,
+    StaffAccount,
+    StaffSession,
+    Worker,
+)
 
 ph = PasswordHasher()
 
@@ -26,6 +35,8 @@ STAFF_SESSION_COOKIE = "bright_staff_session"
 STAFF_CSRF_COOKIE = "bright_csrf"
 TRACK_SESSION_COOKIE = "bright_track_session"
 TRACK_CSRF_COOKIE = "bright_track_csrf"
+CUSTOMER_SESSION_COOKIE = "bright_customer_session"
+CUSTOMER_CSRF_COOKIE = "bright_customer_csrf"
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -107,6 +118,95 @@ def clear_track_cookies(response: Response) -> None:
     settings = get_settings()
     response.delete_cookie(TRACK_SESSION_COOKIE, path="/", samesite="lax", secure=settings.cookie_secure)
     response.delete_cookie(TRACK_CSRF_COOKIE, path="/", samesite="lax", secure=settings.cookie_secure)
+
+
+def set_customer_cookies(response: Response, raw_session_token: str, csrf_token: str, max_age_seconds: int) -> None:
+    settings = get_settings()
+    response.set_cookie(
+        key=CUSTOMER_SESSION_COOKIE,
+        value=raw_session_token,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        max_age=max_age_seconds,
+        path="/",
+    )
+    response.set_cookie(
+        key=CUSTOMER_CSRF_COOKIE,
+        value=csrf_token,
+        httponly=False,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        max_age=max_age_seconds,
+        path="/",
+    )
+
+
+def clear_customer_cookies(response: Response) -> None:
+    settings = get_settings()
+    response.delete_cookie(CUSTOMER_SESSION_COOKIE, path="/", samesite="lax", secure=settings.cookie_secure)
+    response.delete_cookie(CUSTOMER_CSRF_COOKIE, path="/", samesite="lax", secure=settings.cookie_secure)
+
+
+def create_customer_session(db: Session, customer: CustomerAccount) -> tuple[CustomerSession, str]:
+    settings = get_settings()
+    now = db_now(db)
+    raw_token = generate_token(32)
+    csrf_token = generate_token(24)
+    session = CustomerSession(
+        id=new_id("csess"),
+        customer_id=customer.id,
+        token_hash=sha256_hex(raw_token),
+        csrf_token=csrf_token,
+        expires_at=now + timedelta(days=settings.track_session_ttl_days),
+    )
+    db.add(session)
+    db.flush()
+    return session, raw_token
+
+
+def get_current_customer_session(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> tuple[CustomerSession, CustomerAccount]:
+    raw_token = request.cookies.get(CUSTOMER_SESSION_COOKIE)
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "CUSTOMER_AUTH_REQUIRED",
+                "message": "Please sign in to book a wash, or call +91 99247 27716 for Call Booking.",
+            },
+        )
+    token_hash = sha256_hex(raw_token)
+    now = db_now(db)
+    row = db.execute(
+        select(CustomerSession, CustomerAccount)
+        .join(CustomerAccount, CustomerSession.customer_id == CustomerAccount.id)
+        .where(
+            CustomerSession.token_hash == token_hash,
+            CustomerSession.revoked_at.is_(None),
+            CustomerSession.expires_at > now,
+        )
+    ).first()
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "CUSTOMER_AUTH_REQUIRED",
+                "message": "Your session has expired. Please sign in again to book a wash.",
+            },
+        )
+    sess, customer = row
+    if not customer.active:
+        sess.revoked_at = now
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "ACCOUNT_DEACTIVATED", "message": "This customer account is inactive."},
+        )
+    verify_csrf_token(request, sess.csrf_token)
+    return sess, customer
 
 
 def verify_origin_if_present(request: Request) -> None:

@@ -31,7 +31,7 @@ describe('workerFormat utilities', () => {
   });
 
   it('builds safe URL-encoded Google Maps directions URLs', () => {
-    const url = buildDirectionsUrl('B-12 Demo Orchid', 'Radhanpur Road');
+    const url = buildDirectionsUrl('B-12 Orchid Society', 'Radhanpur Road');
     expect(url).toContain('https://www.google.com/maps/dir/?api=1&destination=');
     expect(url).toContain('Radhanpur');
     expect(url).toContain('Mehsana');

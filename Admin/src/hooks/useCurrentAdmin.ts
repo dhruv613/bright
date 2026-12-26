@@ -1,25 +1,33 @@
 import { createContext, useContext } from 'react';
-import { DEMO_ADMIN_USER } from '@/mocks/company.mock';
 import type { AuthUser } from '@/services';
 import type { AdminUser } from '@/types';
+
+const DEFAULT_ADMIN_USER: AdminUser = {
+  name: '',
+  role: 'Operations Admin',
+  email: '',
+  phone: '',
+  avatarInitials: 'AD',
+  avatarUrl: null,
+};
 
 export const toAdminUser = (user?: AuthUser | null): AdminUser =>
   user
     ? {
         name: user.name,
-        role: DEMO_ADMIN_USER.role,
+        role: 'Operations Admin',
         email: user.email,
         phone: user.phone,
         avatarInitials: user.avatarInitials,
         avatarUrl: user.avatarUrl ?? null,
       }
-    : DEMO_ADMIN_USER;
+    : DEFAULT_ADMIN_USER;
 
-export const CurrentAdminContext = createContext<AdminUser>(DEMO_ADMIN_USER);
+export const CurrentAdminContext = createContext<AdminUser>(DEFAULT_ADMIN_USER);
 
 export const UpdateCurrentAdminContext = createContext<(user: AuthUser) => void>(() => {});
 
-/** The signed-in admin; falls back to the demo profile in mock mode. */
+/** The currently signed-in admin user. */
 export const useCurrentAdmin = () => useContext(CurrentAdminContext);
 
 export const useUpdateCurrentAdmin = () => useContext(UpdateCurrentAdminContext);

@@ -76,6 +76,35 @@ _ONBOARDING_DDL = (
     "CREATE INDEX IF NOT EXISTS ix_email_otps_email ON email_otps (email);",
     "CREATE INDEX IF NOT EXISTS ix_email_otps_expires_at ON email_otps (expires_at);",
     "ALTER TABLE staff_accounts ADD COLUMN IF NOT EXISTS avatar_url TEXT NULL;",
+    """
+    CREATE TABLE IF NOT EXISTS customer_accounts (
+        id VARCHAR(64) PRIMARY KEY,
+        name VARCHAR(120) NOT NULL,
+        phone VARCHAR(32) NOT NULL,
+        phone_norm VARCHAR(16) NOT NULL UNIQUE,
+        email VARCHAR(160) NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS ix_customer_accounts_phone_norm ON customer_accounts (phone_norm);",
+    "CREATE INDEX IF NOT EXISTS ix_customer_accounts_email ON customer_accounts (email);",
+    """
+    CREATE TABLE IF NOT EXISTS customer_sessions (
+        id VARCHAR(64) PRIMARY KEY,
+        customer_id VARCHAR(64) NOT NULL REFERENCES customer_accounts(id) ON DELETE CASCADE,
+        token_hash VARCHAR(128) NOT NULL UNIQUE,
+        csrf_token VARCHAR(128) NOT NULL,
+        expires_at TIMESTAMPTZ NOT NULL,
+        revoked_at TIMESTAMPTZ NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS ix_customer_sessions_customer_id ON customer_sessions (customer_id);",
+    "CREATE INDEX IF NOT EXISTS ix_customer_sessions_token_hash ON customer_sessions (token_hash);",
+    "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_account_id VARCHAR(64) NULL REFERENCES customer_accounts(id) ON DELETE SET NULL;",
+    "CREATE INDEX IF NOT EXISTS ix_bookings_customer_account_id ON bookings (customer_account_id);",
 )
 
 

@@ -104,7 +104,7 @@ export const RecentBookingsTable: React.FC<RecentBookingsTableProps> = ({
   return (
     <AppCard
       title="Recent Bookings"
-      subtitle="Live bookings across Mehsana demo zones"
+      subtitle="Live bookings across Mehsana service zones"
       noPadding
       action={
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>

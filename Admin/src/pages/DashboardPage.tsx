@@ -40,7 +40,7 @@ import { ManualBookingDialog } from '@/components/bookings/ManualBookingDialog';
 import { RescheduleDialog } from '@/components/bookings/RescheduleDialog';
 import { CancelBookingDialog } from '@/components/bookings/CancelBookingDialog';
 import { ConfirmPaymentDialog } from '@/components/bookings/ConfirmPaymentDialog';
-import { DEMO_TODAY_IST, formatInr, formatIstDate, greetingForNow } from '@/utils/format';
+import { formatInr, formatIstDate, getTodayIst, greetingForNow } from '@/utils/format';
 import { BRAND } from '@/theme/palette';
 
 export const DashboardPage: React.FC = () => {
@@ -73,8 +73,10 @@ export const DashboardPage: React.FC = () => {
     [bookings, selectedBookingId],
   );
 
+  const todayIst = getTodayIst();
+
   const kpis = useMemo(() => {
-    const todays = bookings.filter((b) => b.bookingDate === DEMO_TODAY_IST);
+    const todays = bookings.filter((b) => b.bookingDate === todayIst);
     const pendingAssignments = bookings.filter(
       (b) => b.status === 'REQUESTED' || b.status === 'OFFERED',
     ).length;
@@ -83,10 +85,10 @@ export const DashboardPage: React.FC = () => {
     ).length;
     // Count by completion date, as the reports do: a wash can finish on a different day than booked.
     const completedWashes = bookings.filter(
-      (b) => b.status === 'COMPLETED' && (b.completedDateIst ?? b.bookingDate) === DEMO_TODAY_IST,
+      (b) => b.status === 'COMPLETED' && (b.completedDateIst ?? b.bookingDate) === todayIst,
     ).length;
     const todaysCollections = bookings
-      .filter((b) => b.paymentStatus === 'PAID' && b.paidDateIst === DEMO_TODAY_IST)
+      .filter((b) => b.paymentStatus === 'PAID' && b.paidDateIst === todayIst)
       .reduce((s, b) => s + b.amountInr, 0);
     const outstandingPayments = bookings
       .filter((b) => b.status === 'COMPLETED' && b.paymentStatus !== 'PAID')
@@ -94,7 +96,7 @@ export const DashboardPage: React.FC = () => {
     const availableWorkers = workers.filter(
       (w) =>
         w.active &&
-        !w.leaves.some((l) => DEMO_TODAY_IST >= l.startDate && DEMO_TODAY_IST <= l.endDate),
+        !w.leaves.some((l) => todayIst >= l.startDate && todayIst <= l.endDate),
     ).length;
 
     return {
@@ -108,7 +110,7 @@ export const DashboardPage: React.FC = () => {
       totalWorkers: workers.filter((w) => w.active).length,
       totalCustomers: customers.length,
     };
-  }, [bookings, workers, customers.length]);
+  }, [bookings, workers, customers.length, todayIst]);
 
   if (bookingsQuery.isLoading || workersQuery.isLoading) {
     return <DashboardSkeleton />;
@@ -159,7 +161,7 @@ export const DashboardPage: React.FC = () => {
                   color: isDark ? BRAND.gold : '#855C00',
                 }}
               >
-                Mehsana Demo Data
+                Mehsana Live Ops
               </Box>
             </Box>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.4 }}>
@@ -200,7 +202,7 @@ export const DashboardPage: React.FC = () => {
           <StatCard
             title="Today's Bookings"
             value={kpis.todaysBookings}
-            caption={`Scheduled for ${formatIstDate(DEMO_TODAY_IST)}`}
+            caption={`Scheduled for ${formatIstDate(todayIst)}`}
             tone="blue"
             icon={<IconCalendarEvent size={22} />}
             onClick={() => navigate('/bookings?date=today')}
@@ -258,7 +260,7 @@ export const DashboardPage: React.FC = () => {
           <StatCard
             title="Total Customers"
             value={kpis.totalCustomers}
-            caption="Demo customer profiles"
+            caption="Active customer profiles"
             tone="slate"
             icon={<IconUsers size={22} />}
             onClick={() => navigate('/customers')}
